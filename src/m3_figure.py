@@ -1,17 +1,19 @@
-"""Figure 1 of the Milestone 3 report, from results/m3/numbers.json. Writes docs/m3_fig.svg and .png."""
+"""Figure 1 of the Milestone 3 report, from results/m3/numbers.json and results/m3/b0.json (run m3_baseline.py first).
+Writes docs/m3_fig_v2.svg and .png. A grey tick marks B0 (always answer NO) for the same items."""
 import json
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from config import ROOT
 
-C1, C4, INK, INK2, GRID = "#2a78d6", "#eb6834", "#0b0b0b", "#52514e", "#e6e5e0"
+C1, C4, INK, INK2, GRID, B0C = "#2a78d6", "#eb6834", "#0b0b0b", "#52514e", "#e6e5e0", "#6f6e69"
 plt.rcParams.update({"font.family": "sans-serif", "font.sans-serif": ["Arial", "Helvetica", "DejaVu Sans"],
                      "svg.fonttype": "none", "font.size": 8.5, "text.color": INK, "axes.labelcolor": INK2,
                      "xtick.color": INK2, "ytick.color": INK})
 
 N = json.loads((ROOT / "results" / "m3" / "numbers.json").read_text())
 R = N["results"]
+B0 = json.loads((ROOT / "results" / "m3" / "b0.json").read_text())["dev"]
 
 def style(ax):
     ax.set_xlim(0, 104); ax.set_xticks([0, 25, 50, 75, 100]); ax.set_xticklabels(["0%", "25%", "50%", "75%", "100%"])
@@ -23,11 +25,13 @@ def style(ax):
 fig, (a, b) = plt.subplots(1, 2, figsize=(7.2, 2.6), gridspec_kw={"width_ratios": [1, 1.25], "wspace": 0.95})
 
 # Panel A: accuracy by model
-rows = [("ALLaM 7B", "ALLaM 7B | report"), ("Qwen 27B", "Qwen 27B | report"), ("gpt-oss 20B\n(2 reports)", "gpt-oss 20B | report_both")]
-for y, (name, key) in enumerate(rows[::-1]):
+rows = [("ALLaM 7B", "ALLaM 7B | report", "all"), ("Qwen 27B", "Qwen 27B | report", "all"),
+        ("gpt-oss 20B\n(2 reports)", "gpt-oss 20B | report_both", "weather")]  # gpt-oss ran on weather items only
+for y, (name, key, b0key) in enumerate(rows[::-1]):
     o = R[key]["overall"]
     c1, c4s, c4t = 100 * o["C1_direct"]["acc_tol"], 100 * o["C4_spec_code"]["acc"], 100 * o["C4_spec_code"]["acc_tol"]
     a.plot([min(c1, c4s, c4t), max(c1, c4s, c4t)], [y, y], color=GRID, lw=2, zorder=1, solid_capstyle="round")
+    a.scatter([100 * B0[b0key]["acc"]], [y], s=90, marker="|", color=B0C, lw=1.6, zorder=2)
     a.scatter([c4s], [y], s=46, facecolor="white", edgecolor=C4, lw=1.8, zorder=3)
     a.scatter([c1], [y], s=46, color=C1, edgecolor="white", lw=1.2, zorder=4)
     a.scatter([c4t], [y], s=46, color=C4, edgecolor="white", lw=1.2, zorder=5)
@@ -37,7 +41,8 @@ a.set_yticks(range(len(rows))); a.set_yticklabels([r[0] for r in rows[::-1]]); a
 style(a); a.set_title("(A) Accuracy by model", loc="left", fontsize=9, pad=8)
 a.scatter([], [], s=40, color=C1, label="C1 direct"); a.scatter([], [], s=40, color=C4, label="C4 spec + code")
 a.scatter([], [], s=40, facecolor="white", edgecolor=C4, lw=1.6, label="C4 strict scoring")
-fig.legend(*a.get_legend_handles_labels(), loc="lower center", bbox_to_anchor=(0.5, -0.07), ncol=3, frameon=False, fontsize=8, handletextpad=0.2, columnspacing=1.6)
+a.scatter([], [], s=90, marker="|", color=B0C, lw=1.6, label="B0 always NO")
+fig.legend(*a.get_legend_handles_labels(), loc="lower center", bbox_to_anchor=(0.5, -0.07), ncol=4, frameon=False, fontsize=8, handletextpad=0.2, columnspacing=1.6)
 
 # Panel B: ALLaM 7B by item feature (tolerant)
 S = R["ALLaM 7B | report"]["slices"]
@@ -50,6 +55,7 @@ feats = [("Weather report", "domain", "weather"), ("Finance, 1 line", "domain", 
 for y, (label, col, val) in enumerate(feats[::-1]):
     r = get(col, val); c1, c4 = 100 * r["C1_direct"], 100 * r["C4_spec_code"]
     b.plot([c1, c4], [y, y], color=GRID, lw=2, zorder=1, solid_capstyle="round")
+    b.scatter([100 * B0["slices"][col][str(val).lower()]["acc"]], [y], s=80, marker="|", color=B0C, lw=1.6, zorder=2)
     b.scatter([c1], [y], s=40, color=C1, edgecolor="white", lw=1.2, zorder=3)
     b.scatter([c4], [y], s=40, color=C4, edgecolor="white", lw=1.2, zorder=4)
     b.text(107, y, f"+{c4 - c1:.0f}", va="center", ha="left", fontsize=7.8, color=INK2)
@@ -60,6 +66,6 @@ for yy in (1.5, 3.5, 5.5):
     b.axhline(yy, color=GRID, lw=0.6, ls=(0, (2, 2)))
 
 out = ROOT / "docs"
-fig.savefig(out / "m3_fig.svg", bbox_inches="tight", pad_inches=0.02, transparent=True)
-fig.savefig(out / "m3_fig.png", dpi=220, bbox_inches="tight", pad_inches=0.02, facecolor="white")
-print("wrote", out / "m3_fig.svg")
+fig.savefig(out / "m3_fig_v2.svg", bbox_inches="tight", pad_inches=0.02, transparent=True)
+fig.savefig(out / "m3_fig_v2.png", dpi=220, bbox_inches="tight", pad_inches=0.02, facecolor="white")
+print("wrote", out / "m3_fig_v2.svg")

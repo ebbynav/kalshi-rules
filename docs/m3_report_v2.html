@@ -1,0 +1,833 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Milestone 3 Progress Report</title><style>
+@page { size: Letter; margin: 0.6in 0.7in; }
+body { font-family: Arial, Helvetica, sans-serif; font-size: 9.6pt; line-height: 1.27; color: #000; margin: 0; }
+h1 { font-size: 14pt; margin: 0 0 2px; }
+.sub { margin: 0 0 1px; }
+h2 { font-size: 11pt; margin: 11px 0 3px; break-after: avoid; }
+p { margin: 0 0 6px; text-align: left; }
+ul, ol { margin: 0 0 6px; padding-left: 20px; }
+li { margin: 0 0 2px; }
+table { border-collapse: collapse; width: 100%; font-size: 8.7pt; margin: 4px 0 3px; break-inside: avoid; }
+th, td { border: 1px solid #999; padding: 2px 5px; vertical-align: top; }
+th { background: #e8e8e8; text-align: left; }
+.r { text-align: right; }
+td.r { white-space: nowrap; }
+.cap { font-size: 8.6pt; margin: 0 0 7px; }
+figure { margin: 4px 0 2px; break-inside: avoid; }
+figure svg { width: 84%; height: auto; display: block; margin: 0 auto; }
+figure svg text { font-family: Arial, Helvetica, sans-serif !important; }
+</style></head><body>
+
+<h1>Milestone 3: Progress Report</h1>
+<p class="sub"><b>When Does Executing Contract Rules Help? LLM Resolution of Real Kalshi Markets</b></p>
+<p class="sub">Team: Abhinav Sivakumar (as21153), Devansh Vikram (dv2482), Pranjal Mishra (pm4084)</p>
+<p class="sub" style="margin-bottom:8px">Code: https://github.com/pmxlr8/kalshi-rules</p>
+
+<h2>Response to the Milestone 2 feedback</h2>
+<p>We got two main comments: focus on when and why structured execution helps rather than on showing that C4 wins, and stop relying on artificial edited contracts. We now evaluate only on real settled Kalshi markets, with official evidence for the settled value and Kalshi's outcome as the label, and break results down by model size and item properties (distance to the threshold, a flipping distractor in the evidence, one or two bounds), tracing each error to a pipeline step.</p>
+
+<h2>1. System implemented so far</h2>
+<p><b>Data.</b> We pulled 113,152 settled markets from 21 series through Kalshi's public API (closed between 2026-09-11 and 2026-11-16). Each market has its rules text, the outcome, a structured threshold and the final value. Applying the threshold to the final value gives back Kalshi's outcome on 113,094 of the 113,095 markets with a numeric value, so we get exact labels without hand annotation. The one mismatch is a Nasdaq-100 market whose threshold field (26,990) disagrees with its rules text ("above 26,989.99"), which decided it.</p>
+<p><b>Evidence.</b> For weather markets we use the NWS daily climate report for the station the rules name (for example CLINYC). The rules give The Weather Company as the official source; we use the NWS report because its value matches Kalshi's settled value on 366 of 367 station-days. The report also lists the record, the normal, the departure from normal, last year's value and the other daily extreme, so the model has to pick the right number; on 56% of weather items at least one of these would flip the answer. We also built a version with both the preliminary and the final report. For finance and economics the evidence is currently one line with the official value.</p>
+<p><b>Study set.</b> 666 markets from 100 events (384 weather, 144 finance, 138 economics), split by event into a dev set of 162 items (25 events) and a test set of 504 items (75 events). We only change prompts based on dev.</p>
+<p><b>Methods.</b> All methods use the same model, evidence and temperature 0. B1 sees the contract but no evidence. C1 answers directly. C2 uses chain of thought. C3 writes a JSON spec of the rule, extracts the value and applies the spec in text. C4 does the same spec and extraction, but Python applies the spec. O1 and O2 are C4 with the gold spec or the gold value plugged in, to locate errors. We run three models through the Groq API: ALLaM 2 7B, Qwen 3.8 27B (reasoning off) and gpt-oss 20B (low reasoning). ALLaM replaces Llama 3.1, which Groq no longer serves.</p>
+<p><b>Scoring.</b> Strict scoring requires the exact output format. Tolerant scoring re-reads the same saved outputs with format repairs only (a verdict written as a sentence, bounds in the wrong spec field, a value inside JSON that was cut off) and makes no new calls, so the gap between the two shows how many errors are format failures. Intervals come from a paired bootstrap over events. All calls are cached, a self-test checks the labels and parsers, and a Streamlit demo runs C2 and C4 side by side on any market.</p>
+
+<h2>2. Baseline results</h2>
+<p><b>B0, always NO.</b> Most markets resolve NO (only 16.7% of dev weather items resolve YES), so answering NO every time gets 70.4% on dev and 83.3% on dev weather items. Every accuracy below should be read against this floor; balanced accuracy does not reward it. <b>B1, no evidence.</b> Qwen 27B gets 69.8%, about the B0 level, but a balanced accuracy of 0.50 on 96 dev items, which is chance: the contract alone does not give away the outcome, and the model does not seem to know these outcomes. <b>C1, direct answer,</b> is our main baseline. On dev it gets 100.0% with Qwen 27B (162 of 162), 96.4% with gpt-oss 20B given both reports (B0: 83.3% on these weather items) and 72.8% with ALLaM 7B (77.2% tolerant; balanced accuracy 0.82). Strictly scored, ALLaM's direct answer is only 2.4 points above B0.</p>
+
+<h2>3. Current results</h2>
+<table>
+<tr><th>Model</th><th>Evidence</th><th class="r">Items</th><th class="r">B0</th><th class="r">C1</th><th class="r">C2</th><th class="r">C4</th><th class="r">C4 minus C1, points [95% CI]</th></tr>
+<tr><td>ALLaM 7B</td><td>1 report</td><td class="r">162</td><td class="r">70.4</td><td class="r">72.8 / 77.2</td><td class="r">90.0 / 90.0 (10)</td><td class="r">56.8 / 96.3</td><td class="r">strict −16.0 [−29.9, −3.3]<br>tolerant 19.1 [9.5, 30.4]</td></tr>
+<tr><td>Qwen 27B</td><td>1 report</td><td class="r">162</td><td class="r">70.4</td><td class="r">100.0 / 100.0</td><td class="r">100.0 / 100.0 (24)</td><td class="r">100.0 / 100.0 (25)</td><td class="r">strict 0.0 [0.0, 0.0]<br>tolerant 0.0 [0.0, 0.0] (25)</td></tr>
+<tr><td>gpt-oss 20B</td><td>2 reports</td><td class="r">84</td><td class="r">83.3</td><td class="r">96.4 / 96.4</td><td class="r">-</td><td class="r">96.2 / 96.2 (78)</td><td class="r">strict −2.6 [−9.0, 2.6]<br>tolerant −2.6 [−9.0, 2.6] (78)</td></tr>
+</table>
+<p class="cap">Table 1. Dev accuracy in %, strict / tolerant scoring. B0 always answers NO on the same items (gpt-oss: weather items only). A number in brackets is the items run so far, for unfinished runs. Differences are paired on shared items.</p>
+<figure><svg xmlns:xlink="http://www.w3.org/1999/xlink" width="472.607512pt" height="191.272246pt" viewBox="0 0 472.607512 191.272246" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:date>2026-11-19T09:55:26.886874</dc:date>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.11.2, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 191.272246 
+L 472.607512 191.272246 
+L 472.607512 0 
+L 0 0 
+L 0 191.272246 
+z
+" style="fill: none"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 50.296797 160.136246 
+L 171.354424 160.136246 
+L 171.354424 15.992246 
+L 50.296797 15.992246 
+L 50.296797 160.136246 
+z
+" style="fill: none"/>
+   </g>
+   <g id="matplotlib.axis_1">
+    <g id="xtick_1">
+     <g id="line2d_1">
+      <path d="M 50.296797 160.136246 
+L 50.296797 15.992246 
+" clip-path="url(#p9b523a1212)" style="fill: none; stroke: #e6e5e0; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_2"/>
+     <g id="text_1">
+      <text style="font-size: 8.5px; font-family: 'Arial', 'Helvetica', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="50.296797" y="169.824479" transform="rotate(-0 50.296797 169.824479)">0%</text>
+     </g>
+    </g>
+    <g id="xtick_2">
+     <g id="line2d_3">
+      <path d="M 79.397188 160.136246 
+L 79.397188 15.992246 
+" clip-path="url(#p9b523a1212)" style="fill: none; stroke: #e6e5e0; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_4"/>
+     <g id="text_2">
+      <text style="font-size: 8.5px; font-family: 'Arial', 'Helvetica', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="79.397188" y="169.824479" transform="rotate(-0 79.397188 169.824479)">25%</text>
+     </g>
+    </g>
+    <g id="xtick_3">
+     <g id="line2d_5">
+      <path d="M 108.497579 160.136246 
+L 108.497579 15.992246 
+" clip-path="url(#p9b523a1212)" style="fill: none; stroke: #e6e5e0; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_6"/>
+     <g id="text_3">
+      <text style="font-size: 8.5px; font-family: 'Arial', 'Helvetica', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="108.497579" y="169.824479" transform="rotate(-0 108.497579 169.824479)">50%</text>
+     </g>
+    </g>
+    <g id="xtick_4">
+     <g id="line2d_7">
+      <path d="M 137.59797 160.136246 
+L 137.59797 15.992246 
+" clip-path="url(#p9b523a1212)" style="fill: none; stroke: #e6e5e0; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_8"/>
+     <g id="text_4">
+      <text style="font-size: 8.5px; font-family: 'Arial', 'Helvetica', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="137.59797" y="169.824479" transform="rotate(-0 137.59797 169.824479)">75%</text>
+     </g>
+    </g>
+    <g id="xtick_5">
+     <g id="line2d_9">
+      <path d="M 166.698361 160.136246 
+L 166.698361 15.992246 
+" clip-path="url(#p9b523a1212)" style="fill: none; stroke: #e6e5e0; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_10"/>
+     <g id="text_5">
+      <text style="font-size: 8.5px; font-family: 'Arial', 'Helvetica', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="166.698361" y="169.824479" transform="rotate(-0 166.698361 169.824479)">100%</text>
+     </g>
+    </g>
+   </g>
+   <g id="matplotlib.axis_2">
+    <g id="ytick_1">
+     <g id="line2d_11"/>
+     <g id="text_6">
+      <text style="font-size: 8.5px; font-family: 'Arial', 'Helvetica', 'DejaVu Sans', sans-serif; fill: #0b0b0b" transform="translate(1.44 131.896211)">gpt-oss 20B</text>
+      <text style="font-size: 8.5px; font-family: 'Arial', 'Helvetica', 'DejaVu Sans', sans-serif; fill: #0b0b0b" transform="translate(7.595859 141.147598)">(2 reports)</text>
+     </g>
+    </g>
+    <g id="ytick_2">
+     <g id="line2d_12"/>
+     <g id="text_7">
+      <text style="font-size: 8.5px; font-family: 'Arial', 'Helvetica', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #0b0b0b" x="46.796797" y="91.16077" transform="rotate(-0 46.796797 91.16077)">Qwen 27B</text>
+     </g>
+    </g>
+    <g id="ytick_3">
+     <g id="line2d_13"/>
+     <g id="text_8">
+      <text style="font-size: 8.5px; font-family: 'Arial', 'Helvetica', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #0b0b0b" x="46.796797" y="46.113362" transform="rotate(-0 46.796797 46.113362)">ALLaM 7B</text>
+     </g>
+    </g>
+   </g>
+   <g id="line2d_14">
+    <path d="M 162.275102 133.109246 
+L 162.507905 133.109246 
+" clip-path="url(#p9b523a1212)" style="fill: none; stroke: #e6e5e0; stroke-width: 2; stroke-linecap: round"/>
+   </g>
+   <g id="line2d_15">
+    <path d="M 166.698361 88.064246 
+L 166.698361 88.064246 
+" clip-path="url(#p9b523a1212)" style="fill: none; stroke: #e6e5e0; stroke-width: 2; stroke-linecap: round"/>
+   </g>
+   <g id="line2d_16">
+    <path d="M 116.412886 43.019246 
+L 162.391504 43.019246 
+" clip-path="url(#p9b523a1212)" style="fill: none; stroke: #e6e5e0; stroke-width: 2; stroke-linecap: round"/>
+   </g>
+   <g id="PathCollection_1"/>
+   <g id="PathCollection_2"/>
+   <g id="PathCollection_3"/>
+   <g id="PathCollection_4"/>
+   <g id="PathCollection_5">
+    <defs>
+     <path id="mb2bb4c7825" d="M 0 4.743416 
+L 0 -4.743416 
+" style="stroke: #6f6e69; stroke-width: 1.6"/>
+    </defs>
+    <g clip-path="url(#p9b523a1212)">
+     <use xlink:href="#mb2bb4c7825" x="147.2593" y="133.109246" style="fill: #6f6e69; stroke: #6f6e69; stroke-width: 1.6"/>
+    </g>
+   </g>
+   <g id="PathCollection_6">
+    <g clip-path="url(#p9b523a1212)">
+     <use xlink:href="#mb2bb4c7825" x="132.243498" y="88.064246" style="fill: #6f6e69; stroke: #6f6e69; stroke-width: 1.6"/>
+    </g>
+   </g>
+   <g id="PathCollection_7">
+    <g clip-path="url(#p9b523a1212)">
+     <use xlink:href="#mb2bb4c7825" x="132.243498" y="43.019246" style="fill: #6f6e69; stroke: #6f6e69; stroke-width: 1.6"/>
+    </g>
+   </g>
+   <g id="patch_3">
+    <path d="M 50.296797 160.136246 
+L 171.354424 160.136246 
+" style="fill: none; stroke: #e6e5e0; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="PathCollection_8">
+    <defs>
+     <path id="m1c79247942" d="M 0 3.391165 
+C 0.899347 3.391165 1.761981 3.03385 2.397916 2.397916 
+C 3.03385 1.761981 3.391165 0.899347 3.391165 0 
+C 3.391165 -0.899347 3.03385 -1.761981 2.397916 -2.397916 
+C 1.761981 -3.03385 0.899347 -3.391165 0 -3.391165 
+C -0.899347 -3.391165 -1.761981 -3.03385 -2.397916 -2.397916 
+C -3.03385 -1.761981 -3.391165 -0.899347 -3.391165 0 
+C -3.391165 0.899347 -3.03385 1.761981 -2.397916 2.397916 
+C -1.761981 3.03385 -0.899347 3.391165 0 3.391165 
+z
+" style="stroke: #eb6834; stroke-width: 1.8"/>
+    </defs>
+    <g clip-path="url(#p9b523a1212)">
+     <use xlink:href="#m1c79247942" x="162.275102" y="133.109246" style="fill: #ffffff; stroke: #eb6834; stroke-width: 1.8"/>
+    </g>
+   </g>
+   <g id="text_9">
+    <text style="font-size: 7.8px; font-family: 'Arial', 'Helvetica', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #52514e" x="176.010487" y="135.127801" transform="rotate(-0 176.010487 135.127801)">96 / 96</text>
+   </g>
+   <g id="PathCollection_9">
+    <g clip-path="url(#p9b523a1212)">
+     <use xlink:href="#m1c79247942" x="166.698361" y="88.064246" style="fill: #ffffff; stroke: #eb6834; stroke-width: 1.8"/>
+    </g>
+   </g>
+   <g id="text_10">
+    <text style="font-size: 7.8px; font-family: 'Arial', 'Helvetica', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #52514e" x="176.010487" y="90.082801" transform="rotate(-0 176.010487 90.082801)">100 / 100</text>
+   </g>
+   <g id="PathCollection_10">
+    <g clip-path="url(#p9b523a1212)">
+     <use xlink:href="#m1c79247942" x="116.412886" y="43.019246" style="fill: #ffffff; stroke: #eb6834; stroke-width: 1.8"/>
+    </g>
+   </g>
+   <g id="text_11">
+    <text style="font-size: 7.8px; font-family: 'Arial', 'Helvetica', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #52514e" x="176.010487" y="45.037801" transform="rotate(-0 176.010487 45.037801)">77 / 96</text>
+   </g>
+   <g id="text_12">
+    <text style="font-size: 7.8px; font-family: 'Arial', 'Helvetica', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #52514e" x="176.010487" y="24.767551" transform="rotate(-0 176.010487 24.767551)">C1 / C4</text>
+   </g>
+   <g id="text_13">
+    <text style="font-size: 9px; font-family: 'Arial', 'Helvetica', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #0b0b0b" x="50.296797" y="7.992246" transform="rotate(-0 50.296797 7.992246)">(A) Accuracy by model</text>
+   </g>
+   <g id="PathCollection_11">
+    <defs>
+     <path id="md94620a005" d="M 0 3.391165 
+C 0.899347 3.391165 1.761981 3.03385 2.397916 2.397916 
+C 3.03385 1.761981 3.391165 0.899347 3.391165 0 
+C 3.391165 -0.899347 3.03385 -1.761981 2.397916 -2.397916 
+C 1.761981 -3.03385 0.899347 -3.391165 0 -3.391165 
+C -0.899347 -3.391165 -1.761981 -3.03385 -2.397916 -2.397916 
+C -3.03385 -1.761981 -3.391165 -0.899347 -3.391165 0 
+C -3.391165 0.899347 -3.03385 1.761981 -2.397916 2.397916 
+C -1.761981 3.03385 -0.899347 3.391165 0 3.391165 
+z
+" style="stroke: #ffffff; stroke-width: 1.2"/>
+    </defs>
+    <g clip-path="url(#p9b523a1212)">
+     <use xlink:href="#md94620a005" x="162.507905" y="133.109246" style="fill: #2a78d6; stroke: #ffffff; stroke-width: 1.2"/>
+    </g>
+   </g>
+   <g id="PathCollection_12">
+    <g clip-path="url(#p9b523a1212)">
+     <use xlink:href="#md94620a005" x="166.698361" y="88.064246" style="fill: #2a78d6; stroke: #ffffff; stroke-width: 1.2"/>
+    </g>
+   </g>
+   <g id="PathCollection_13">
+    <g clip-path="url(#p9b523a1212)">
+     <use xlink:href="#md94620a005" x="140.158805" y="43.019246" style="fill: #2a78d6; stroke: #ffffff; stroke-width: 1.2"/>
+    </g>
+   </g>
+   <g id="PathCollection_14">
+    <defs>
+     <path id="m0776ba6746" d="M 0 3.391165 
+C 0.899347 3.391165 1.761981 3.03385 2.397916 2.397916 
+C 3.03385 1.761981 3.391165 0.899347 3.391165 0 
+C 3.391165 -0.899347 3.03385 -1.761981 2.397916 -2.397916 
+C 1.761981 -3.03385 0.899347 -3.391165 0 -3.391165 
+C -0.899347 -3.391165 -1.761981 -3.03385 -2.397916 -2.397916 
+C -3.03385 -1.761981 -3.391165 -0.899347 -3.391165 0 
+C -3.391165 0.899347 -3.03385 1.761981 -2.397916 2.397916 
+C -1.761981 3.03385 -0.899347 3.391165 0 3.391165 
+z
+" style="stroke: #ffffff; stroke-width: 1.2"/>
+    </defs>
+    <g clip-path="url(#p9b523a1212)">
+     <use xlink:href="#m0776ba6746" x="162.275102" y="133.109246" style="fill: #eb6834; stroke: #ffffff; stroke-width: 1.2"/>
+    </g>
+   </g>
+   <g id="PathCollection_15">
+    <g clip-path="url(#p9b523a1212)">
+     <use xlink:href="#m0776ba6746" x="166.698361" y="88.064246" style="fill: #eb6834; stroke: #ffffff; stroke-width: 1.2"/>
+    </g>
+   </g>
+   <g id="PathCollection_16">
+    <g clip-path="url(#p9b523a1212)">
+     <use xlink:href="#m0776ba6746" x="162.391504" y="43.019246" style="fill: #eb6834; stroke: #ffffff; stroke-width: 1.2"/>
+    </g>
+   </g>
+  </g>
+  <g id="axes_2">
+   <g id="patch_4">
+    <path d="M 300.734763 160.136246 
+L 452.056797 160.136246 
+L 452.056797 15.992246 
+L 300.734763 15.992246 
+L 300.734763 160.136246 
+z
+" style="fill: none"/>
+   </g>
+   <g id="matplotlib.axis_3">
+    <g id="xtick_6">
+     <g id="line2d_17">
+      <path d="M 300.734763 160.136246 
+L 300.734763 15.992246 
+" clip-path="url(#pefc7c05e3d)" style="fill: none; stroke: #e6e5e0; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_18"/>
+     <g id="text_14">
+      <text style="font-size: 8.5px; font-family: 'Arial', 'Helvetica', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="300.734763" y="169.824479" transform="rotate(-0 300.734763 169.824479)">0%</text>
+     </g>
+    </g>
+    <g id="xtick_7">
+     <g id="line2d_19">
+      <path d="M 337.110252 160.136246 
+L 337.110252 15.992246 
+" clip-path="url(#pefc7c05e3d)" style="fill: none; stroke: #e6e5e0; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_20"/>
+     <g id="text_15">
+      <text style="font-size: 8.5px; font-family: 'Arial', 'Helvetica', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="337.110252" y="169.824479" transform="rotate(-0 337.110252 169.824479)">25%</text>
+     </g>
+    </g>
+    <g id="xtick_8">
+     <g id="line2d_21">
+      <path d="M 373.485741 160.136246 
+L 373.485741 15.992246 
+" clip-path="url(#pefc7c05e3d)" style="fill: none; stroke: #e6e5e0; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_22"/>
+     <g id="text_16">
+      <text style="font-size: 8.5px; font-family: 'Arial', 'Helvetica', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="373.485741" y="169.824479" transform="rotate(-0 373.485741 169.824479)">50%</text>
+     </g>
+    </g>
+    <g id="xtick_9">
+     <g id="line2d_23">
+      <path d="M 409.86123 160.136246 
+L 409.86123 15.992246 
+" clip-path="url(#pefc7c05e3d)" style="fill: none; stroke: #e6e5e0; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_24"/>
+     <g id="text_17">
+      <text style="font-size: 8.5px; font-family: 'Arial', 'Helvetica', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="409.86123" y="169.824479" transform="rotate(-0 409.86123 169.824479)">75%</text>
+     </g>
+    </g>
+    <g id="xtick_10">
+     <g id="line2d_25">
+      <path d="M 446.236719 160.136246 
+L 446.236719 15.992246 
+" clip-path="url(#pefc7c05e3d)" style="fill: none; stroke: #e6e5e0; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_26"/>
+     <g id="text_18">
+      <text style="font-size: 8.5px; font-family: 'Arial', 'Helvetica', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="446.236719" y="169.824479" transform="rotate(-0 446.236719 169.824479)">100%</text>
+     </g>
+    </g>
+   </g>
+   <g id="matplotlib.axis_4">
+    <g id="ytick_4">
+     <g id="line2d_27"/>
+     <g id="text_19">
+      <text style="font-size: 8.5px; font-family: 'Arial', 'Helvetica', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #0b0b0b" x="297.234763" y="154.032089" transform="rotate(-0 297.234763 154.032089)">One bound</text>
+     </g>
+    </g>
+    <g id="ytick_5">
+     <g id="line2d_28"/>
+     <g id="text_20">
+      <text style="font-size: 8.5px; font-family: 'Arial', 'Helvetica', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #0b0b0b" x="297.234763" y="138.695213" transform="rotate(-0 297.234763 138.695213)">Two bounds</text>
+     </g>
+    </g>
+    <g id="ytick_6">
+     <g id="line2d_29"/>
+     <g id="text_21">
+      <text style="font-size: 8.5px; font-family: 'Arial', 'Helvetica', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #0b0b0b" x="297.234763" y="123.360745" transform="rotate(-0 297.234763 123.360745)">No flipping distractor</text>
+     </g>
+    </g>
+    <g id="ytick_7">
+     <g id="line2d_30"/>
+     <g id="text_22">
+      <text style="font-size: 8.5px; font-family: 'Arial', 'Helvetica', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #0b0b0b" x="297.234763" y="108.026277" transform="rotate(-0 297.234763 108.026277)">Distractor flips answer</text>
+     </g>
+    </g>
+    <g id="ytick_8">
+     <g id="line2d_31"/>
+     <g id="text_23">
+      <text style="font-size: 8.5px; font-family: 'Arial', 'Helvetica', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #0b0b0b" x="297.234763" y="92.691809" transform="rotate(-0 297.234763 92.691809)">Far from threshold</text>
+     </g>
+    </g>
+    <g id="ytick_9">
+     <g id="line2d_32"/>
+     <g id="text_24">
+      <text style="font-size: 8.5px; font-family: 'Arial', 'Helvetica', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #0b0b0b" x="297.234763" y="77.357341" transform="rotate(-0 297.234763 77.357341)">Near threshold</text>
+     </g>
+    </g>
+    <g id="ytick_10">
+     <g id="line2d_33"/>
+     <g id="text_25">
+      <text style="font-size: 8.5px; font-family: 'Arial', 'Helvetica', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #0b0b0b" x="297.234763" y="62.022873" transform="rotate(-0 297.234763 62.022873)">Economics, 1 line</text>
+     </g>
+    </g>
+    <g id="ytick_11">
+     <g id="line2d_34"/>
+     <g id="text_26">
+      <text style="font-size: 8.5px; font-family: 'Arial', 'Helvetica', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #0b0b0b" x="297.234763" y="46.688405" transform="rotate(-0 297.234763 46.688405)">Finance, 1 line</text>
+     </g>
+    </g>
+    <g id="ytick_12">
+     <g id="line2d_35"/>
+     <g id="text_27">
+      <text style="font-size: 8.5px; font-family: 'Arial', 'Helvetica', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #0b0b0b" x="297.234763" y="31.353937" transform="rotate(-0 297.234763 31.353937)">Weather report</text>
+     </g>
+    </g>
+   </g>
+   <g id="line2d_36">
+    <path d="M 417.136328 150.935565 
+L 443.32668 150.935565 
+" clip-path="url(#pefc7c05e3d)" style="fill: none; stroke: #e6e5e0; stroke-width: 2; stroke-linecap: round"/>
+   </g>
+   <g id="line2d_37">
+    <path d="M 406.369183 135.601097 
+L 436.779092 135.601097 
+" clip-path="url(#pefc7c05e3d)" style="fill: none; stroke: #e6e5e0; stroke-width: 2; stroke-linecap: round"/>
+   </g>
+   <g id="line2d_38">
+    <path d="M 420.628374 120.266629 
+L 445.072703 120.266629 
+" clip-path="url(#pefc7c05e3d)" style="fill: none; stroke: #e6e5e0; stroke-width: 2; stroke-linecap: round"/>
+   </g>
+   <g id="line2d_39">
+    <path d="M 392.109991 104.932161 
+L 429.358492 104.932161 
+" clip-path="url(#pefc7c05e3d)" style="fill: none; stroke: #e6e5e0; stroke-width: 2; stroke-linecap: round"/>
+   </g>
+   <g id="line2d_40">
+    <path d="M 418.736849 89.597693 
+L 442.308166 89.597693 
+" clip-path="url(#pefc7c05e3d)" style="fill: none; stroke: #e6e5e0; stroke-width: 2; stroke-linecap: round"/>
+   </g>
+   <g id="line2d_41">
+    <path d="M 400.549105 74.263225 
+L 437.652103 74.263225 
+" clip-path="url(#pefc7c05e3d)" style="fill: none; stroke: #e6e5e0; stroke-width: 2; stroke-linecap: round"/>
+   </g>
+   <g id="line2d_42">
+    <path d="M 428.048974 58.928757 
+L 446.236719 58.928757 
+" clip-path="url(#pefc7c05e3d)" style="fill: none; stroke: #e6e5e0; stroke-width: 2; stroke-linecap: round"/>
+   </g>
+   <g id="line2d_43">
+    <path d="M 435.469574 43.594289 
+L 446.236719 43.594289 
+" clip-path="url(#pefc7c05e3d)" style="fill: none; stroke: #e6e5e0; stroke-width: 2; stroke-linecap: round"/>
+   </g>
+   <g id="line2d_44">
+    <path d="M 394.29252 28.259821 
+L 435.90608 28.259821 
+" clip-path="url(#pefc7c05e3d)" style="fill: none; stroke: #e6e5e0; stroke-width: 2; stroke-linecap: round"/>
+   </g>
+   <g id="PathCollection_17">
+    <defs>
+     <path id="m33b9775604" d="M 0 4.472136 
+L 0 -4.472136 
+" style="stroke: #6f6e69; stroke-width: 1.6"/>
+    </defs>
+    <g clip-path="url(#pefc7c05e3d)">
+     <use xlink:href="#m33b9775604" x="393.856015" y="150.935565" style="fill: #6f6e69; stroke: #6f6e69; stroke-width: 1.6"/>
+    </g>
+   </g>
+   <g id="PathCollection_18">
+    <g clip-path="url(#pefc7c05e3d)">
+     <use xlink:href="#m33b9775604" x="418.009339" y="135.601097" style="fill: #6f6e69; stroke: #6f6e69; stroke-width: 1.6"/>
+    </g>
+   </g>
+   <g id="PathCollection_19">
+    <g clip-path="url(#pefc7c05e3d)">
+     <use xlink:href="#m33b9775604" x="404.623159" y="120.266629" style="fill: #6f6e69; stroke: #6f6e69; stroke-width: 1.6"/>
+    </g>
+   </g>
+   <g id="PathCollection_20">
+    <g clip-path="url(#pefc7c05e3d)">
+     <use xlink:href="#m33b9775604" x="398.803081" y="104.932161" style="fill: #6f6e69; stroke: #6f6e69; stroke-width: 1.6"/>
+    </g>
+   </g>
+   <g id="PathCollection_21">
+    <g clip-path="url(#pefc7c05e3d)">
+     <use xlink:href="#m33b9775604" x="408.260708" y="89.597693" style="fill: #6f6e69; stroke: #6f6e69; stroke-width: 1.6"/>
+    </g>
+   </g>
+   <g id="PathCollection_22">
+    <g clip-path="url(#pefc7c05e3d)">
+     <use xlink:href="#m33b9775604" x="391.964489" y="74.263225" style="fill: #6f6e69; stroke: #6f6e69; stroke-width: 1.6"/>
+    </g>
+   </g>
+   <g id="PathCollection_23">
+    <g clip-path="url(#pefc7c05e3d)">
+     <use xlink:href="#m33b9775604" x="397.784567" y="58.928757" style="fill: #6f6e69; stroke: #6f6e69; stroke-width: 1.6"/>
+    </g>
+   </g>
+   <g id="PathCollection_24">
+    <g clip-path="url(#pefc7c05e3d)">
+     <use xlink:href="#m33b9775604" x="376.250278" y="43.594289" style="fill: #6f6e69; stroke: #6f6e69; stroke-width: 1.6"/>
+    </g>
+   </g>
+   <g id="PathCollection_25">
+    <g clip-path="url(#pefc7c05e3d)">
+     <use xlink:href="#m33b9775604" x="421.937892" y="28.259821" style="fill: #6f6e69; stroke: #6f6e69; stroke-width: 1.6"/>
+    </g>
+   </g>
+   <g id="line2d_45">
+    <path d="M 300.734763 127.933863 
+L 452.056797 127.933863 
+" clip-path="url(#pefc7c05e3d)" style="fill: none; stroke-dasharray: 1.2,1.2; stroke-dashoffset: 0; stroke: #e6e5e0; stroke-width: 0.6"/>
+   </g>
+   <g id="line2d_46">
+    <path d="M 300.734763 97.264927 
+L 452.056797 97.264927 
+" clip-path="url(#pefc7c05e3d)" style="fill: none; stroke-dasharray: 1.2,1.2; stroke-dashoffset: 0; stroke: #e6e5e0; stroke-width: 0.6"/>
+   </g>
+   <g id="line2d_47">
+    <path d="M 300.734763 66.595991 
+L 452.056797 66.595991 
+" clip-path="url(#pefc7c05e3d)" style="fill: none; stroke-dasharray: 1.2,1.2; stroke-dashoffset: 0; stroke: #e6e5e0; stroke-width: 0.6"/>
+   </g>
+   <g id="patch_5">
+    <path d="M 300.734763 160.136246 
+L 452.056797 160.136246 
+" style="fill: none; stroke: #e6e5e0; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="PathCollection_26">
+    <defs>
+     <path id="m3c21cd8563" d="M 0 3.162278 
+C 0.838646 3.162278 1.643056 2.82908 2.236068 2.236068 
+C 2.82908 1.643056 3.162278 0.838646 3.162278 0 
+C 3.162278 -0.838646 2.82908 -1.643056 2.236068 -2.236068 
+C 1.643056 -2.82908 0.838646 -3.162278 0 -3.162278 
+C -0.838646 -3.162278 -1.643056 -2.82908 -2.236068 -2.236068 
+C -2.82908 -1.643056 -3.162278 -0.838646 -3.162278 0 
+C -3.162278 0.838646 -2.82908 1.643056 -2.236068 2.236068 
+C -1.643056 2.82908 -0.838646 3.162278 0 3.162278 
+z
+" style="stroke: #ffffff; stroke-width: 1.2"/>
+    </defs>
+    <g clip-path="url(#pefc7c05e3d)">
+     <use xlink:href="#m3c21cd8563" x="417.136328" y="150.935565" style="fill: #2a78d6; stroke: #ffffff; stroke-width: 1.2"/>
+    </g>
+   </g>
+   <g id="text_28">
+    <text style="font-size: 7.8px; font-family: 'Arial', 'Helvetica', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #52514e" x="456.421856" y="152.95412" transform="rotate(-0 456.421856 152.95412)">+18</text>
+   </g>
+   <g id="PathCollection_27">
+    <g clip-path="url(#pefc7c05e3d)">
+     <use xlink:href="#m3c21cd8563" x="406.369183" y="135.601097" style="fill: #2a78d6; stroke: #ffffff; stroke-width: 1.2"/>
+    </g>
+   </g>
+   <g id="text_29">
+    <text style="font-size: 7.8px; font-family: 'Arial', 'Helvetica', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #52514e" x="456.421856" y="137.619652" transform="rotate(-0 456.421856 137.619652)">+21</text>
+   </g>
+   <g id="PathCollection_28">
+    <g clip-path="url(#pefc7c05e3d)">
+     <use xlink:href="#m3c21cd8563" x="420.628374" y="120.266629" style="fill: #2a78d6; stroke: #ffffff; stroke-width: 1.2"/>
+    </g>
+   </g>
+   <g id="text_30">
+    <text style="font-size: 7.8px; font-family: 'Arial', 'Helvetica', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #52514e" x="456.421856" y="122.285184" transform="rotate(-0 456.421856 122.285184)">+17</text>
+   </g>
+   <g id="PathCollection_29">
+    <g clip-path="url(#pefc7c05e3d)">
+     <use xlink:href="#m3c21cd8563" x="392.109991" y="104.932161" style="fill: #2a78d6; stroke: #ffffff; stroke-width: 1.2"/>
+    </g>
+   </g>
+   <g id="text_31">
+    <text style="font-size: 7.8px; font-family: 'Arial', 'Helvetica', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #52514e" x="456.421856" y="106.950716" transform="rotate(-0 456.421856 106.950716)">+26</text>
+   </g>
+   <g id="PathCollection_30">
+    <g clip-path="url(#pefc7c05e3d)">
+     <use xlink:href="#m3c21cd8563" x="418.736849" y="89.597693" style="fill: #2a78d6; stroke: #ffffff; stroke-width: 1.2"/>
+    </g>
+   </g>
+   <g id="text_32">
+    <text style="font-size: 7.8px; font-family: 'Arial', 'Helvetica', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #52514e" x="456.421856" y="91.616248" transform="rotate(-0 456.421856 91.616248)">+16</text>
+   </g>
+   <g id="PathCollection_31">
+    <g clip-path="url(#pefc7c05e3d)">
+     <use xlink:href="#m3c21cd8563" x="400.549105" y="74.263225" style="fill: #2a78d6; stroke: #ffffff; stroke-width: 1.2"/>
+    </g>
+   </g>
+   <g id="text_33">
+    <text style="font-size: 7.8px; font-family: 'Arial', 'Helvetica', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #52514e" x="456.421856" y="76.28178" transform="rotate(-0 456.421856 76.28178)">+25</text>
+   </g>
+   <g id="PathCollection_32">
+    <g clip-path="url(#pefc7c05e3d)">
+     <use xlink:href="#m3c21cd8563" x="428.048974" y="58.928757" style="fill: #2a78d6; stroke: #ffffff; stroke-width: 1.2"/>
+    </g>
+   </g>
+   <g id="text_34">
+    <text style="font-size: 7.8px; font-family: 'Arial', 'Helvetica', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #52514e" x="456.421856" y="60.947311" transform="rotate(-0 456.421856 60.947311)">+12</text>
+   </g>
+   <g id="PathCollection_33">
+    <g clip-path="url(#pefc7c05e3d)">
+     <use xlink:href="#m3c21cd8563" x="435.469574" y="43.594289" style="fill: #2a78d6; stroke: #ffffff; stroke-width: 1.2"/>
+    </g>
+   </g>
+   <g id="text_35">
+    <text style="font-size: 7.8px; font-family: 'Arial', 'Helvetica', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #52514e" x="456.421856" y="45.612843" transform="rotate(-0 456.421856 45.612843)">+7</text>
+   </g>
+   <g id="PathCollection_34">
+    <g clip-path="url(#pefc7c05e3d)">
+     <use xlink:href="#m3c21cd8563" x="394.29252" y="28.259821" style="fill: #2a78d6; stroke: #ffffff; stroke-width: 1.2"/>
+    </g>
+   </g>
+   <g id="text_36">
+    <text style="font-size: 7.8px; font-family: 'Arial', 'Helvetica', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #52514e" x="456.421856" y="30.278375" transform="rotate(-0 456.421856 30.278375)">+29</text>
+   </g>
+   <g id="text_37">
+    <text style="font-size: 7.8px; font-family: 'Arial', 'Helvetica', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #52514e" x="456.421856" y="20.310895" transform="rotate(-0 456.421856 20.310895)">gain</text>
+   </g>
+   <g id="text_38">
+    <text style="font-size: 9px; font-family: 'Arial', 'Helvetica', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #0b0b0b" x="300.734763" y="7.992246" transform="rotate(-0 300.734763 7.992246)">(B) ALLaM 7B by item type</text>
+   </g>
+   <g id="PathCollection_35">
+    <defs>
+     <path id="m0c5c284434" d="M 0 3.162278 
+C 0.838646 3.162278 1.643056 2.82908 2.236068 2.236068 
+C 2.82908 1.643056 3.162278 0.838646 3.162278 0 
+C 3.162278 -0.838646 2.82908 -1.643056 2.236068 -2.236068 
+C 1.643056 -2.82908 0.838646 -3.162278 0 -3.162278 
+C -0.838646 -3.162278 -1.643056 -2.82908 -2.236068 -2.236068 
+C -2.82908 -1.643056 -3.162278 -0.838646 -3.162278 0 
+C -3.162278 0.838646 -2.82908 1.643056 -2.236068 2.236068 
+C -1.643056 2.82908 -0.838646 3.162278 0 3.162278 
+z
+" style="stroke: #ffffff; stroke-width: 1.2"/>
+    </defs>
+    <g clip-path="url(#pefc7c05e3d)">
+     <use xlink:href="#m0c5c284434" x="443.32668" y="150.935565" style="fill: #eb6834; stroke: #ffffff; stroke-width: 1.2"/>
+    </g>
+   </g>
+   <g id="PathCollection_36">
+    <g clip-path="url(#pefc7c05e3d)">
+     <use xlink:href="#m0c5c284434" x="436.779092" y="135.601097" style="fill: #eb6834; stroke: #ffffff; stroke-width: 1.2"/>
+    </g>
+   </g>
+   <g id="PathCollection_37">
+    <g clip-path="url(#pefc7c05e3d)">
+     <use xlink:href="#m0c5c284434" x="445.072703" y="120.266629" style="fill: #eb6834; stroke: #ffffff; stroke-width: 1.2"/>
+    </g>
+   </g>
+   <g id="PathCollection_38">
+    <g clip-path="url(#pefc7c05e3d)">
+     <use xlink:href="#m0c5c284434" x="429.358492" y="104.932161" style="fill: #eb6834; stroke: #ffffff; stroke-width: 1.2"/>
+    </g>
+   </g>
+   <g id="PathCollection_39">
+    <g clip-path="url(#pefc7c05e3d)">
+     <use xlink:href="#m0c5c284434" x="442.308166" y="89.597693" style="fill: #eb6834; stroke: #ffffff; stroke-width: 1.2"/>
+    </g>
+   </g>
+   <g id="PathCollection_40">
+    <g clip-path="url(#pefc7c05e3d)">
+     <use xlink:href="#m0c5c284434" x="437.652103" y="74.263225" style="fill: #eb6834; stroke: #ffffff; stroke-width: 1.2"/>
+    </g>
+   </g>
+   <g id="PathCollection_41">
+    <g clip-path="url(#pefc7c05e3d)">
+     <use xlink:href="#m0c5c284434" x="446.236719" y="58.928757" style="fill: #eb6834; stroke: #ffffff; stroke-width: 1.2"/>
+    </g>
+   </g>
+   <g id="PathCollection_42">
+    <g clip-path="url(#pefc7c05e3d)">
+     <use xlink:href="#m0c5c284434" x="446.236719" y="43.594289" style="fill: #eb6834; stroke: #ffffff; stroke-width: 1.2"/>
+    </g>
+   </g>
+   <g id="PathCollection_43">
+    <g clip-path="url(#pefc7c05e3d)">
+     <use xlink:href="#m0c5c284434" x="435.90608" y="28.259821" style="fill: #eb6834; stroke: #ffffff; stroke-width: 1.2"/>
+    </g>
+   </g>
+  </g>
+  <g id="legend_1">
+   <g id="PathCollection_44">
+    <defs>
+     <path id="m9f1fadf126" d="M 0 3.162278 
+C 0.838646 3.162278 1.643056 2.82908 2.236068 2.236068 
+C 2.82908 1.643056 3.162278 0.838646 3.162278 0 
+C 3.162278 -0.838646 2.82908 -1.643056 2.236068 -2.236068 
+C 1.643056 -2.82908 0.838646 -3.162278 0 -3.162278 
+C -0.838646 -3.162278 -1.643056 -2.82908 -2.236068 -2.236068 
+C -2.82908 -1.643056 -3.162278 -0.838646 -3.162278 0 
+C -3.162278 0.838646 -2.82908 1.643056 -2.236068 2.236068 
+C -1.643056 2.82908 -0.838646 3.162278 0 3.162278 
+z
+" style="stroke: #2a78d6"/>
+    </defs>
+    <g>
+     <use xlink:href="#m9f1fadf126" x="100.373047" y="182.848496" style="fill: #2a78d6; stroke: #2a78d6"/>
+    </g>
+   </g>
+   <g id="text_39">
+    <text style="font-size: 8px; font-family: 'Arial', 'Helvetica', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #0b0b0b" x="109.973047" y="184.948496" transform="rotate(-0 109.973047 184.948496)">C1 direct</text>
+   </g>
+   <g id="PathCollection_45">
+    <defs>
+     <path id="m8ab3b2f842" d="M 0 3.162278 
+C 0.838646 3.162278 1.643056 2.82908 2.236068 2.236068 
+C 2.82908 1.643056 3.162278 0.838646 3.162278 0 
+C 3.162278 -0.838646 2.82908 -1.643056 2.236068 -2.236068 
+C 1.643056 -2.82908 0.838646 -3.162278 0 -3.162278 
+C -0.838646 -3.162278 -1.643056 -2.82908 -2.236068 -2.236068 
+C -2.82908 -1.643056 -3.162278 -0.838646 -3.162278 0 
+C -3.162278 0.838646 -2.82908 1.643056 -2.236068 2.236068 
+C -1.643056 2.82908 -0.838646 3.162278 0 3.162278 
+z
+" style="stroke: #eb6834"/>
+    </defs>
+    <g>
+     <use xlink:href="#m8ab3b2f842" x="162.783047" y="182.848496" style="fill: #eb6834; stroke: #eb6834"/>
+    </g>
+   </g>
+   <g id="text_40">
+    <text style="font-size: 8px; font-family: 'Arial', 'Helvetica', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #0b0b0b" x="172.383047" y="184.948496" transform="rotate(-0 172.383047 184.948496)">C4 spec + code</text>
+   </g>
+   <g id="PathCollection_46">
+    <defs>
+     <path id="m8cb14ee532" d="M 0 3.162278 
+C 0.838646 3.162278 1.643056 2.82908 2.236068 2.236068 
+C 2.82908 1.643056 3.162278 0.838646 3.162278 0 
+C 3.162278 -0.838646 2.82908 -1.643056 2.236068 -2.236068 
+C 1.643056 -2.82908 0.838646 -3.162278 0 -3.162278 
+C -0.838646 -3.162278 -1.643056 -2.82908 -2.236068 -2.236068 
+C -2.82908 -1.643056 -3.162278 -0.838646 -3.162278 0 
+C -3.162278 0.838646 -2.82908 1.643056 -2.236068 2.236068 
+C -1.643056 2.82908 -0.838646 3.162278 0 3.162278 
+z
+" style="stroke: #eb6834; stroke-width: 1.6"/>
+    </defs>
+    <g>
+     <use xlink:href="#m8cb14ee532" x="248.993047" y="182.848496" style="fill: #ffffff; stroke: #eb6834; stroke-width: 1.6"/>
+    </g>
+   </g>
+   <g id="text_41">
+    <text style="font-size: 8px; font-family: 'Arial', 'Helvetica', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #0b0b0b" x="258.593047" y="184.948496" transform="rotate(-0 258.593047 184.948496)">C4 strict scoring</text>
+   </g>
+   <g id="PathCollection_47">
+    <g>
+     <use xlink:href="#mb2bb4c7825" x="336.738047" y="182.848496" style="fill: #6f6e69; stroke: #6f6e69; stroke-width: 1.6"/>
+    </g>
+   </g>
+   <g id="text_42">
+    <text style="font-size: 8px; font-family: 'Arial', 'Helvetica', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #0b0b0b" x="346.338047" y="184.948496" transform="rotate(-0 346.338047 184.948496)">B0 always NO</text>
+   </g>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="p9b523a1212">
+   <rect x="50.296797" y="15.992246" width="121.057627" height="144.144"/>
+  </clipPath>
+  <clipPath id="pefc7c05e3d">
+   <rect x="300.734763" y="15.992246" width="151.322034" height="144.144"/>
+  </clipPath>
+ </defs>
+</svg>
+</figure>
+<p class="cap">Figure 1. (A) Dev accuracy by model; C1 and the filled C4 dot use tolerant scoring, the open circle is C4 under strict scoring. (B) ALLaM 7B, C1 against C4 by item type (tolerant scoring). The grey tick is B0 (always NO) on the same items.</p>
+<p>Structure only helps when the direct answer is weak. Qwen 27B's direct answer is right on every dev item, leaving nothing to improve. For ALLaM 7B the sign depends on scoring. Strictly, C4 is 16.0 points worse than C1 (95% CI −29.9 to −3.3), because the small model often breaks the JSON format in one of C4's two steps. Tolerantly, C4 is 19.1 points better (9.5 to 30.4), most of all on weather items, items near the threshold and items with a flipping distractor (Figure 1B). The tolerant number is an upper bound, not a result: its repairs help C4 more than C1 (spec field fixes and values recovered from cut-off JSON, against reading a verdict written as a sentence), and we wrote them after reading these same dev errors. It shows what C4 could reach once the format is fixed inside the pipeline, which we test first.</p>
+
+<h2>4. Experiments and comparisons completed</h2>
+<p>We ran B1 and C1, and C1 and C4 on all dev items for ALLaM 7B and Qwen 27B (Qwen's C4 still running); C2 on part of dev; gpt-oss 20B on the weather dev items with both reports; and two spec formats on a 12-item pilot. Every run gets strict and tolerant scores, accuracy by item type next to B0, and paired differences with event-level bootstrap intervals.</p>
+
+<h2>5. What worked</h2>
+<ul>
+<li><b>Real markets.</b> The labels come straight from Kalshi, and the data has plenty of hard cases: 51 of 162 dev items are within one step of the threshold and 43 have a distractor that would flip the answer.</li>
+<li><b>Handing the comparison to Python.</b> Under tolerant scoring C4 gets 34 of ALLaM's 37 direct-answer errors right and beats C1 and B0 in every item group of Figure 1B; strict scoring on test must confirm this.</li>
+<li><b>Tolerant scoring as a diagnostic.</b> 64 of ALLaM's 70 strict C4 errors were format slips, showing exactly what to fix.</li>
+</ul>
+
+<h2>6. What failed</h2>
+<ul>
+<li>Strict C4 on ALLaM 7B is worse than the direct answer (56.8% against 72.8%).</li>
+<li>ALLaM 7B's direct answer is below always answering NO on weather items (64.3% against 83.3%), items with a flipping distractor (62.8% against 67.4%) and two-bound rules (72.6% against 80.6%), even under tolerant scoring, because it says YES far too often (Section 7).</li>
+<li>With both reports (about 3,300 input tokens, close to its 4,096-token limit), ALLaM 7B started repeating itself or printing blank lines and gave no valid answer on 7 of 7 items, so we stopped that run.</li>
+<li>Qwen 27B is already at 100% on dev, so it cannot show any benefit from structure here, and Groq's free-tier daily limits left C2, the oracle runs and the test set unfinished.</li>
+</ul>
+
+<h2>7. Failure analysis and likely causes</h2>
+<p><b>ALLaM 7B, direct answers.</b> 37 of 162 answers are wrong, and 34 of those say YES when the answer is NO. It answers YES 48.8% of the time while the true rate is 29.6%. Of the 30 wrong weather answers, 18 give only a verdict without a value, 7 cite the wrong value, and 5 cite the right value but compare it wrongly at a boundary (for example, it said 70 is not in "69&deg; to 70&deg;"). Under tolerant scoring C4 gets 34 of these 37 right. C4 uses the same model to read the rule and find the value, so this suggests most direct-answer errors come from the final comparison and the YES bias, the step C4 hands to Python; the O1 and O2 swaps will test this directly.</p>
+<p><b>ALLaM 7B, C4 under strict scoring.</b> All 70 errors are on weather. In 34 cases the extractor found the right value, but our prompt asked it to copy the source line word for word, and the report's fixed-width lines contain long runs of spaces, so it ran out of tokens before closing the JSON. In 30 cases it put both bounds of a "between" rule into the threshold field. Only 6 are real value errors, and all of them are other numbers from the report: last year's value (2), the normal (2), another number (2).</p>
+<p><b>gpt-oss 20B with both reports.</b> C1 abstains on 3 of 84 items, two of them on the only dev day where the preliminary and final reports disagree (NYC low, 58 against 54). C4 picks a wrong value 3 times, and each time it is the record high, which sits right next to the observed value in the report.</p>
+<p><b>Revisions.</b> The two reports differ on only 6 of 84 dev weather items and change the outcome on 2 (12 and 2 of 300 on test), far rarer than in the edited set we planned in Milestone 2.</p>
+
+<h2>8. Changes attempted and their effects</h2>
+<ul>
+<li><b>Spec format.</b> In our first version, one-sided rules could put the threshold in "low" or "high", and C4 got only 4 of 12 pilot items right. After switching to a single "threshold" field it got 12 of 12. Tolerant scoring of the old outputs also gives 12 of 12, so all 8 errors were formatting. C3, applying the same spec in text, got 12 of 12 even with the old format.</li>
+<li><b>B1 prompt.</b> The first version allowed the model to abstain, and it did on 10 of 12 items. We now force a YES or NO, so B1 is a real chance baseline.</li>
+<li><b>Output limit.</b> ALLaM 7B writes some text before its JSON and was getting cut off at 60 tokens. We raised the limit to 320, and strict invalid answers are now 8 of 162.</li>
+<li><b>Parser fix.</b> Our parser for the report numbers missed times like "11:12 AM" and read only 144 of 384 reports. After the fix it reads all 384, and the dev items with a flipping distractor went from 15 to 43.</li>
+</ul>
+
+<h2>9. Remaining gaps relative to our success criteria</h2>
+<ul>
+<li><b>Main comparison.</b> The Milestone 2 primary metric (C4 minus C2 on edited contracts) went with the edited contracts. Its replacement, C4 minus C1 and minus C2 by model and item type on the 504 test items under strict scoring, has not run; C2 has only 10 (ALLaM) and 24 (Qwen) dev items.</li>
+<li><b>Fair compute.</b> C2's output limit was to equal C4's, with a compute-matched C2-SC. The limits are close but not equal (Qwen: 400 tokens for C2, 200 + 150 for C4), and C2-SC has not run.</li>
+<li><b>Locating errors.</b> Spec and value are checked against exact gold on every item (replacing the 60 hand-labelled specs we planned), but O1, O2, C3 and B2 have not run on all of dev, and evidence citations are not scored.</li>
+<li><b>Uncertainty (H3).</b> Not implemented: C4 outputs no confidence, so spec agreement, risk-coverage and Brier score are not possible yet.</li>
+<li><b>Scale and coverage.</b> Largest model 27B (planned: 70B). Finance and economics evidence is one line, so it tests reading the rule but not finding the value. No KalshiBench comparison, since we dropped web search evidence.</li>
+</ul>
+
+<h2>10. Prioritized plan for the final two weeks (if we fall behind, we cut from the bottom)</h2>
+<ol>
+<li><b>P1, Nov 20 to 24 (Abhinav): fix C4's format in the pipeline:</b> short quotes instead of whole report lines (34 errors), JSON mode and a schema check with one retry (30 field slips); re-check on dev and freeze all prompts by Nov 24. Strict scoring then becomes the main result.</li>
+<li><b>P1, Nov 20 to 24 (Devansh): finish dev:</b> C2 on all of dev for ALLaM and Qwen, Qwen's C4 run, and B2.</li>
+<li><b>P1, Nov 25 to 27 (Devansh): run the test set once, on the frozen prompts:</b> C1, C2 and C4 on ALLaM 7B and Qwen 27B, C1 and C4 on gpt-oss 20B (paid Groq tier), reported with B0 and balanced accuracy. Test starts only after the freeze, so no prompt is tuned on it.</li>
+<li><b>P2, Nov 24 to 28 (Pranjal): explain the result:</b> O1 and O2 swaps to locate the failing step, the event-clustered regression of when C4 helps, C2-SC at matched tokens, and a router picked on dev and scored on test.</li>
+<li><b>P2, Nov 22 to 26 (Devansh): real source text for finance and economics</b> (BLS CPI release, AAA gas price page), so these domains also test finding the value.</li>
+<li><b>P3, if time (Pranjal): gpt-oss 120B, and spec agreement (H3) on a dev subset.</b> If H3 does not fit, the final report says it was dropped.</li>
+<li><b>Nov 28 to Dec 3 (all):</b> hand-label 30 errors per method by stage and cause, then the demo and final report.</li>
+</ol>
+</body></html>

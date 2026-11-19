@@ -1,0 +1,114 @@
+{
+ "dev": {
+  "all": {
+   "n": 162,
+   "acc": 0.704
+  },
+  "weather": {
+   "n": 84,
+   "acc": 0.833
+  },
+  "slices": {
+   "domain": {
+    "econ": {
+     "n": 24,
+     "acc": 0.667
+    },
+    "fin": {
+     "n": 54,
+     "acc": 0.519
+    },
+    "weather": {
+     "n": 84,
+     "acc": 0.833
+    }
+   },
+   "near": {
+    "false": {
+     "n": 111,
+     "acc": 0.739
+    },
+    "true": {
+     "n": 51,
+     "acc": 0.627
+    }
+   },
+   "distractor_flip": {
+    "false": {
+     "n": 119,
+     "acc": 0.714
+    },
+    "true": {
+     "n": 43,
+     "acc": 0.674
+    }
+   },
+   "shape": {
+    "between (2 bounds)": {
+     "n": 62,
+     "acc": 0.806
+    },
+    "one-sided": {
+     "n": 100,
+     "acc": 0.64
+    }
+   }
+  }
+ },
+ "test": {
+  "all": {
+   "n": 504,
+   "acc": 0.734
+  },
+  "weather": {
+   "n": 300,
+   "acc": 0.833
+  },
+  "slices": {
+   "domain": {
+    "econ": {
+     "n": 114,
+     "acc": 0.509
+    },
+    "fin": {
+     "n": 90,
+     "acc": 0.689
+    },
+    "weather": {
+     "n": 300,
+     "acc": 0.833
+    }
+   },
+   "near": {
+    "false": {
+     "n": 323,
+     "acc": 0.771
+    },
+    "true": {
+     "n": 181,
+     "acc": 0.669
+    }
+   },
+   "distractor_flip": {
+    "false": {
+     "n": 332,
+     "acc": 0.747
+    },
+    "true": {
+     "n": 172,
+     "acc": 0.709
+    }
+   },
+   "shape": {
+    "between (2 bounds)": {
+     "n": 228,
+     "acc": 0.798
+    },
+    "one-sided": {
+     "n": 276,
+     "acc": 0.681
+    }
+   }
+  }
+ }
+}

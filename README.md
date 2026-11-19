@@ -65,10 +65,12 @@ python3 check_evidence.py && python3 sample.py && python3 features.py && python3
 
 ## Milestone 3 report
 ```bash
-cd src && python3 m3_report.py && python3 m3_numbers.py && python3 m3_figure.py   # tables, numbers, figure
-cd ../docs && node make_m3_pdf.js                                                  # docs/Milestone3_Progress_Report.pdf
+cd src && python3 m3_report.py && python3 m3_numbers.py   # tables and numbers (needs the runs and the call cache)
+python3 m3_baseline.py && python3 m3_figure.py            # B0 always-NO baseline (needs only the study items), figure
+cd ../docs && node make_m3_pdf.js                         # docs/Milestone3_Report_v2.pdf
 ```
-Every number in the PDF is read from `results/m3/numbers.json`; a missing number stops the build.
+Every number in the PDF is read from `results/m3/numbers.json` or `results/m3/b0.json`; a missing number stops the
+build. `docs/Milestone3_Progress_Report.pdf` is the first draft, kept for reference.
 Strict scoring needs the exact output format. Tolerant scoring re-reads the saved outputs with format repairs
 only (no new LLM calls), so the gap between the two is pure format failure.
 
