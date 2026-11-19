@@ -22,6 +22,11 @@ Paired differences (95% CI, bootstrap over events)
 | C2_cot - C1_direct       | tolerant  | 162 | -0.012 |   -0.068 |     0.038 |
 
 
+Against earlier loops (this loop minus the baseline, same method; fixed = wrong before and right now)
+
+_(no data)_
+
+
 ## L1 components (spec and value steps)
 
 - **C4_spec_code**: n 162, spec_parsed 1.0, spec_valid 1.0, spec_exact 0.926, spec_decides 1.0, spec_decides_tol 1.0, spec_slips {}, value_ok 1.0, value_ok_tol 1.0, value_null 0.0, quote_found 0.475, wrong_value_from {}, cut_off 0.0, json_rejected 0.0

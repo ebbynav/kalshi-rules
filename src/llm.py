@@ -28,11 +28,15 @@ def cache_key(model, messages, temperature, max_tokens, sample, effort, json_mod
     return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
 
 class Cache:
-    def __init__(self, path):
+    """Call cache. Writes go to `path`; `legacy` (the first draft's shared runs/cache.jsonl) is only read, so the
+    draft's Groq runs replay without API calls. Keys include the model, so the two files cannot collide."""
+    def __init__(self, path, legacy=None):
         self.path, self.lock, self.mem = path, threading.Lock(), {}
         path.parent.mkdir(parents=True, exist_ok=True)
-        if path.exists():
-            for line in path.open():
+        for src in [legacy, path]:
+            if src is None or not src.exists():
+                continue
+            for line in src.open():
                 try:
                     d = json.loads(line)
                     self.mem[d["key"]] = d["val"]
@@ -93,7 +97,8 @@ class LLM:
         base_url, self.api_model, key_env = provider(model)
         self.client = OpenAI(base_url=base_url, api_key=os.environ.get(key_env, "missing") if key_env else "ollama",
                              timeout=300)
-        self.cache = Cache(cache_path or RUNS / "cache" / f"{slug(model)}.jsonl")
+        self.cache = Cache(cache_path or RUNS / "cache" / f"{slug(model)}.jsonl",
+                           legacy=None if cache_path else RUNS / "cache.jsonl")
         tpm = int(os.environ.get("LLM_TPM", "0"))
         self.limiter = LIMITERS.setdefault(model, TokenLimiter(tpm))
 

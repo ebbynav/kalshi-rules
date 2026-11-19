@@ -127,6 +127,7 @@
    "ci_high": 0.038
   }
  ],
+ "L2_vs_baseline": [],
  "L1_components": {
   "C4_spec_code": {
    "n": 162,

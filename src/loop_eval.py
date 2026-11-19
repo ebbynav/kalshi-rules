@@ -26,7 +26,7 @@ ORDER = ["B1_no_evidence", "B2_no_rules", "C1_direct", "C2_cot", "C2SC_cot_vote5
 PAIRS = [("C4_spec_code", "C1_direct"), ("C4_spec_code", "C2_cot"), ("C2_cot", "C1_direct"),
          ("C3_spec_prose", "C4_spec_code"), ("O1_C4_gold_spec", "C4_spec_code"), ("O2_C4_gold_value", "C4_spec_code")]
 SPEC_METHODS = ["C4_spec_code", "C3_spec_prose", "O1_C4_gold_spec", "O2_C4_gold_value"]
-ITEMS = pd.read_pickle(PROC / "items_study_feat.pkl").set_index("item_id")
+ITEMS = pd.read_parquet(PROC / "items_study_feat.parquet").set_index("item_id")
 ITEMS["shape"] = np.where(ITEMS.strike_type == "between", "between (2 bounds)", "one-sided")
 
 def r3(x):
