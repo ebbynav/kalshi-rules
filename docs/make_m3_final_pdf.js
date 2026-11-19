@@ -1,7 +1,9 @@
-// Milestone 3 report (final): HTML -> PDF (Chrome headless). Every number is read from
-// results/loops/<loop>/<model>/<evidence>_<split>/summary.json (src/loop_eval.py); the draft's ALLaM numbers come
-// from results/m3/numbers.json. A missing number stops the build. Run from the repo root:
-//   cd src && python3 m3_loops_figure.py && cd .. && node docs/make_m3_final_pdf.js
+// Milestone 3 report, final: the first draft (docs/Milestone3_Progress_Report.pdf; v2: docs/m3_report_v2.html), same
+// sections and framing, updated with the evaluation loops and the frozen test run. HTML -> PDF (Chrome headless).
+// Every number is read from results/loops/<loop>/<model>/<evidence>_<split>/summary.json (src/loop_eval.py), the test
+// run records (runs/test/...), or, for the first draft's Groq runs, results/m3/numbers.json and results/m3/b0.json.
+// A missing number stops the build. Run from the repo root:
+//   cd src && ../.venv/bin/python m3_loops_figure.py && cd .. && node docs/make_m3_final_pdf.js
 // Writes docs/Milestone3_Report.pdf (earlier drafts are kept).
 const fs = require('fs');
 const path = require('path');
@@ -11,12 +13,10 @@ const { pathToFileURL } = require('url');
 const ROOT = path.join(__dirname, '..');
 const MODEL = 'ollama_llama3.1-8b-8k';
 const need = (v, what) => { if (v === undefined || v === null) throw new Error('missing ' + what); return v; };
-const S = (tag, ev, split) => {
-  const p = path.join(ROOT, 'results', 'loops', tag, MODEL, `${ev}_${split}`, 'summary.json');
-  if (!fs.existsSync(p)) throw new Error('missing ' + p);
-  return JSON.parse(fs.readFileSync(p, 'utf8'));
-};
-const has = (tag, ev, split) => fs.existsSync(path.join(ROOT, 'results', 'loops', tag, MODEL, `${ev}_${split}`, 'summary.json'));
+const readJSON = p => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'));
+const sumPath = (tag, ev, split) => path.join('results', 'loops', tag, MODEL, `${ev}_${split}`, 'summary.json');
+const S = (tag, ev, split) => readJSON(sumPath(tag, ev, split));
+const has = (tag, ev, split) => fs.existsSync(path.join(ROOT, sumPath(tag, ev, split)));
 const ov = (s, m) => need(s.L2_overall.find(r => r.method === m), `${s.tag} ${s.evidence} ${m}`);
 const pair = (s, a, b) => need(s.L2_pairs.find(q => q.compare === `${a} - ${b}` && q.scoring === 'strict'), `${s.tag} ${a}-${b}`);
 const vs = (s, base, m) => need((s.L2_vs_baseline || []).find(r => r.baseline === base && r.method === m), `${s.tag} vs ${base} ${m}`);
@@ -26,42 +26,41 @@ const sgn = x => (x < 0 ? '−' : x > 0 ? '+' : '') + Math.abs(100 * x).toFixed(
 const ci = p => `${sgn(p.diff)} [${sgn(p.ci_low).replace('+', '')}, ${sgn(p.ci_high).replace('+', '')}]`;
 const fb = r => `${r.fixed} fixed / ${r.broken} broken`;
 const sig = p => p.ci_low > 0 || p.ci_high < 0;
+const gain = (r, a = 'C4_spec_code', b = 'C1_direct') => sgn(r[a] - r[b]);
 
-// ---- the runs ----
+// ---- the first draft's Groq runs (draft pipeline) ----
+const NUM = readJSON('results/m3/numbers.json'), B0J = readJSON('results/m3/b0.json');
+const D = NUM.data, PILOT = NUM.pilot;
+const dr = k => need(NUM.results[k], 'draft ' + k);
+const allam = dr('ALLaM 7B | report'), qwen = dr('Qwen 27B | report'), gpt = dr('gpt-oss 20B | report_both');
+const aErr = need(NUM.errors['ALLaM 7B | report'], 'ALLaM errors');
+const aCause = need(allam.c4_causes.find(r => r.domain === 'weather'), 'ALLaM causes');
+const aCut = aCause['format: extractor JSON cut off'], aSlip = aCause['format: spec field slip'], aVal = aCause['still wrong: value'];
+const aSl = (k, v) => need(allam.slices[k].find(r => r[k] === v), `ALLaM slice ${k}`);
+const b0dev = B0J.dev.all.acc, b0devW = B0J.dev.weather.acc;
+const aC1 = allam.overall.C1_direct, aC4 = allam.overall.C4_spec_code;
+const aPairTol = need(allam.pairs.find(q => q.compare === 'C4_spec_code - C1_direct' && q.scoring === 'tolerant'), 'ALLaM tol pair');
+const qB1 = qwen.overall.B1_no_evidence;
+
+// ---- the loops and the test run (Llama 3.1 8B, local) ----
 const d0 = S('loop0', 'report', 'dev'), d1 = S('loop1', 'report', 'dev'), d2 = S('loop2', 'report', 'dev');
 const d3a = S('loop3', 'report', 'dev'), d3b = S('loop3b', 'report', 'dev'), d3c = S('loop3c', 'report', 'dev');
 const d1n = S('loop1_nojson', 'report', 'dev');
 const b2d = S('loop3c', 'report_both', 'dev');
 const t = S('test', 'report', 'test');
 const tb = has('test', 'report_both', 'test') ? S('test', 'report_both', 'test') : null;
-const draft = JSON.parse(fs.readFileSync(path.join(ROOT, 'results', 'm3', 'numbers.json'), 'utf8')).results['ALLaM 7B | report'];
-const dA1 = need(draft.overall.C1_direct, 'draft C1'), dA4 = need(draft.overall.C4_spec_code, 'draft C4');
-const dAcause = need(draft.c4_causes.find(r => r.domain === 'weather'), 'draft causes');
-const dAfmt = dAcause['format: extractor JSON cut off'] + dAcause['format: spec field slip'];
-const dAerr = dAfmt + dAcause['still wrong: value'];
-
 const c4 = s => s.L1_components.C4_spec_code;
 const B0 = s => ov(s, 'C1_direct').b0;
-const cell = (s, m) => { if (!s) return '–'; const r = s.L2_overall.find(q => q.method === m); return r ? num(r.acc) : '–'; };
-const balCell = (s, m) => { if (!s) return ''; const r = s.L2_overall.find(q => q.method === m); return r ? ` <span class="g">(${r.bal_acc.toFixed(2)})</span>` : ''; };
-const COLS = [d0, d3c, t, b2d, tb];
-const t1row = (label, m) => `<tr><td>${label}</td>${COLS.map(s => `<td class="r">${cell(s, m)}${m.startsWith('O') ? '' : balCell(s, m)}</td>`).join('')}</tr>`;
-const b0row = `<tr><td>B0 always NO</td>${COLS.map(s => `<td class="r">${s ? num(B0(s)) : '–'}</td>`).join('')}</tr>`;
-const pairRow = (a, b, label) => `<tr><td>${label}</td>${COLS.map(s => {
-  if (!s) return '<td class="r">–</td>';
-  const p = s.L2_pairs.find(q => q.compare === `${a} - ${b}` && q.scoring === 'strict');
-  return `<td class="r">${p ? (sig(p) ? '<b>' + ci(p) + '</b>' : ci(p)) : '–'}</td>`; }).join('')}</tr>`;
-
-// ---- facts used in the text ----
+const tok = s => Math.round(ov(s, 'C4_spec_code').tokens);
 const tC1 = ov(t, 'C1_direct'), tC2 = ov(t, 'C2_cot'), tC4 = ov(t, 'C4_spec_code'), tB1 = ov(t, 'B1_no_evidence');
 const t41 = pair(t, 'C4_spec_code', 'C1_direct'), t42 = pair(t, 'C4_spec_code', 'C2_cot'), t21 = pair(t, 'C2_cot', 'C1_direct');
 const tBias = need(t.L3_direct_bias, 'test bias');
-const tShape = need(t.L3_slices.shape, 'test shape');
-const shapeOf = (rows, k) => need(rows.find(r => r.shape === k), 'shape ' + k);
-const b2C4 = c4(b2d), b2or = need(b2d.L3_oracle, 'oracle');
+const tSl = (k, v) => need(t.L3_slices[k].find(r => String(r[k]) === v), `test slice ${k} ${v}`);
+const b2or = need(b2d.L3_oracle, 'oracle'), b2bias = need(b2d.L3_direct_bias, 'two-report bias');
 const leak1 = 0, leak2 = 11, leak3b = 12; // counted in docs/lab_notebook.md (loop 3): quantities naming a bound
-const tok = s => Math.round(ov(s, 'C4_spec_code').tokens);
-// test error anatomy, counted from the run records (runs/test/...); C2's wrong comparisons were read by hand (notebook)
+const c1PrelimMatch = '1 of 8'; // docs/lab_notebook.md (loop 2): C1's two-report errors that match the preliminary value
+
+// test error anatomy, counted from the run records; C2's wrong comparisons were read by hand (notebook, test entry)
 const recs = m => fs.readFileSync(path.join(ROOT, 'runs', 'test', MODEL, 'report', `${m}.jsonl`), 'utf8')
   .trim().split('\n').map(l => JSON.parse(l));
 const tr1 = recs('C1_direct'), tr2 = recs('C2_cot');
@@ -73,13 +72,40 @@ const rangeEvents = {};
 tr1.filter(r => r.strike_type === 'between').forEach(r => { rangeEvents[r.event] = (rangeEvents[r.event] || 0) + (r.verdict === 'YES' ? 1 : 0); });
 const nRange = Object.keys(rangeEvents).length, nMultiYes = Object.values(rangeEvents).filter(k => k > 1).length;
 const c2WrongVerdicts = tr2.filter(r => !r.correct && (r.verdict === 'YES' || r.verdict === 'NO')).length;
+const c2MaxOut = Math.max(...tr2.map(r => r.out_tok));
 const c4Fixed = Math.round((tC4.acc - tC4.acc_first) * tC4.n);
 
+// ---- Table 1: every model and run, strict scoring ----
+const loopSrc = s => s && ({ n: ov(s, 'C1_direct').n, b0: B0(s),
+  acc: m => { const r = s.L2_overall.find(q => q.method === m); return r ? { acc: r.acc, n: r.n } : null; },
+  pair: (a, b) => s.L2_pairs.find(q => q.compare === `${a} - ${b}` && q.scoring === 'strict') });
+const draftSrc = (r, b0) => ({ n: r.overall.C1_direct.n, b0,
+  acc: m => (r.overall[m] ? { acc: r.overall[m].acc, n: r.overall[m].n } : null),
+  pair: (a, b) => r.pairs.find(q => q.compare === `${a} - ${b}` && q.scoring === 'strict') });
+const accCell = (src, m) => { if (!src) return '<td class="r">running</td>'; const r = src.acc(m); if (!r) return '<td class="r">–</td>';
+  return `<td class="r">${num(r.acc)}${r.n < src.n ? ` <span class="g">(${r.n})</span>` : ''}</td>`; };
+const pairCell = (src, a, b) => { if (!src) return '<td class="r"></td>'; const p = src.pair(a, b); if (!p) return '<td class="r">–</td>';
+  const txt = ci(p) + (p.n < src.n ? ` <span class="g">(${p.n})</span>` : ''); return `<td class="r">${sig(p) ? '<b>' + txt + '</b>' : txt}</td>`; };
+const T1 = [
+  ['ALLaM 2 7B (Groq)', 'draft', '1 report', 'dev', draftSrc(allam, b0dev)],
+  ['Qwen 3.8 27B (Groq)', 'draft', '1 report', 'dev', draftSrc(qwen, b0dev)],
+  ['gpt-oss 20B (Groq)', 'draft', '2 reports', 'dev weather', draftSrc(gpt, b0devW)],
+  ['Llama 3.1 8B (local)', 'draft (loop 0)', '1 report', 'dev', loopSrc(d0)],
+  ['', 'frozen (v3c)', '1 report', 'dev', loopSrc(d3c)],
+  ['', 'frozen (v3c)', '1 report', '<b>test, once</b>', loopSrc(t)],
+  ['', 'frozen (v3c)', '2 reports', 'dev weather', loopSrc(b2d)],
+  ['', 'frozen (v3c)', '2 reports', '<b>test weather, once</b>', tb ? loopSrc(tb) : null],
+];
+const t1html = T1.map(([mdl, pipe, ev, split, src], i) => `<tr${i === 3 ? ' class="top"' : ''}><td>${mdl}</td><td>${pipe}</td><td>${ev}</td><td>${split}</td>`
+  + `<td class="r">${src ? src.n : 300}</td><td class="r">${src ? num(src.b0) : ''}</td>${accCell(src, 'C1_direct')}${accCell(src, 'C2_cot')}${accCell(src, 'C4_spec_code')}`
+  + `${pairCell(src, 'C4_spec_code', 'C1_direct')}${pairCell(src, 'C4_spec_code', 'C2_cot')}</tr>`).join('\n');
+
+// ---- Table 2: the loops ----
 const loopRows = [
   ['0', 'The draft\'s prompts, regenerated on Llama 3.1 8B', 'baseline',
     `C1 ${pct(ov(d0, 'C1_direct').acc)}, C2 ${pct(ov(d0, 'C2_cot').acc)}, C4 ${pct(ov(d0, 'C4_spec_code').acc)}; only ${pct(c4(d0).quote_found)} of C4's "word for word" quotes are really in the report`],
-  ['1', 'Quote at most 10 words; one schema-checked retry for <i>every</i> method; JSON mode tried on and off',
-    `in the draft, ${dAfmt} of ALLaM 7B's ${dAerr} strict C4 errors were format failures`,
+  ['1', 'Quote at most 10 words; one schema-checked retry for <i>every</i> method; JSON mode on and off (the draft\'s plan, P1)',
+    `${aCut} of ALLaM's ${aCut + aSlip + aVal} strict C4 errors were JSON cut off while copying a whole report line, ${aSlip} were spec field slips`,
     `quotes found ${pct(c4(d0).quote_found)} → ${pct(c4(d1n).quote_found)}; C4 tokens ${tok(d0)} → ${tok(d1n)}; accuracy unchanged. JSON mode: C1 ${ci(vs(d1, 'loop1_nojson', 'C1_direct'))} (${fb(vs(d1, 'loop1_nojson', 'C1_direct'))}), so it was dropped`],
   ['2', 'One shared sentence: the evidence is the settlement source, even if the rules name another publisher',
     '6 of C2\'s 7 abstentions said the NWS report "does not mention The Weather Company"',
@@ -95,85 +121,111 @@ const loopRows = [
     `C4 ${pct(ov(d3c, 'C4_spec_code').acc)} on the <i>first</i> attempt (${pct(ov(d3c, 'C4_spec_code').acc_first)}), ${pct(ov(d3c, 'C4_spec_code').retried)} retried; the checks become insurance`],
 ];
 
+// ---- two reports on test (filled in when that run exists) ----
+const tbText = tb ? (() => {
+  const o = tb.L3_oracle || {}, bb = tb.L3_direct_bias || {};
+  return ` On the 300 test weather items: C4 ${pct(ov(tb, 'C4_spec_code').acc)}, C2 ${pct(ov(tb, 'C2_cot').acc)}, C1 ${pct(ov(tb, 'C1_direct').acc)}`
+    + (o.c4_wrong !== undefined ? `; of C4's ${o.c4_wrong} errors, the gold value (O2) fixes ${(o['fixed by gold value only (finding the value)'] || 0) + (o['fixed by either'] || 0)} and the gold spec (O1) ${(o['fixed by gold spec only (reading the rule)'] || 0) + (o['fixed by either'] || 0)}` : '') + '.';
+})() : '';
+
 const FIG = fs.readFileSync(path.join(__dirname, 'm3_fig_loops.svg'), 'utf8').replace(/^[\s\S]*?(<svg)/, '$1');
+const stationDays = D.station_days - D.missing_reports;
 
 const html = `<!doctype html><html><head><meta charset="utf-8"><title>Milestone 3 Progress Report</title><style>
-@page { size: Letter; margin: 0.55in 0.65in; }
-body { font-family: Arial, Helvetica, sans-serif; font-size: 9.3pt; line-height: 1.25; color: #000; margin: 0; }
+@page { size: Letter; margin: 0.5in 0.6in; }
+body { font-family: Arial, Helvetica, sans-serif; font-size: 9pt; line-height: 1.22; color: #000; margin: 0; }
 h1 { font-size: 14pt; margin: 0 0 2px; }
 .sub { margin: 0 0 1px; }
-h2 { font-size: 10.8pt; margin: 9px 0 3px; break-after: avoid; }
-p { margin: 0 0 5px; }
-ul, ol { margin: 0 0 5px; padding-left: 18px; }
-li { margin: 0 0 2px; }
-table { border-collapse: collapse; width: 100%; font-size: 8.4pt; margin: 3px 0 3px; break-inside: avoid; }
-th, td { border: 1px solid #999; padding: 1.5px 4px; vertical-align: top; }
+h2 { font-size: 10.5pt; margin: 7px 0 2px; break-after: avoid; }
+p { margin: 0 0 4px; }
+ul, ol { margin: 0 0 4px; padding-left: 16px; }
+li { margin: 0 0 1.5px; }
+table { border-collapse: collapse; width: 100%; font-size: 8pt; margin: 3px 0 2px; break-inside: avoid; }
+th, td { border: 1px solid #999; padding: 1px 3.5px; vertical-align: top; }
 th { background: #e8e8e8; text-align: left; }
+tr.top td { border-top: 2px solid #555; }
 .r { text-align: right; white-space: nowrap; }
 .g { color: #555; }
-.cap { font-size: 8.3pt; margin: 0 0 6px; }
-figure { margin: 3px 0 1px; break-inside: avoid; }
-figure svg { width: 92%; height: auto; display: block; margin: 0 auto; }
+.cap { font-size: 8pt; margin: 0 0 5px; }
+figure { margin: 2px 0 0; break-inside: avoid; }
+figure svg { width: 94%; height: auto; display: block; margin: 0 auto; }
 figure svg text { font-family: Arial, Helvetica, sans-serif !important; }
 </style></head><body>
 
 <h1>Milestone 3: Progress Report</h1>
 <p class="sub"><b>When Does Executing Contract Rules Help? LLM Resolution of Real Kalshi Markets</b></p>
 <p class="sub">Team: Abhinav Sivakumar (as21153), Devansh Vikram (dv2482), Pranjal Mishra (pm4084)</p>
-<p class="sub" style="margin-bottom:6px">Code: https://github.com/pmxlr8/kalshi-rules (branch <code>m3-loops</code>; every number below is read from <code>results/loops/*/summary.json</code>; the reasoning behind each change is in <code>docs/lab_notebook.md</code>)</p>
+<p class="sub" style="margin-bottom:5px">Code: https://github.com/pmxlr8/kalshi-rules (branch <code>m3-loops</code>). Every number below is read from the result files; <code>docs/lab_notebook.md</code> records each change, why we made it and what it did.</p>
 
-<h2>1. Current system</h2>
-<p><b>Task and data.</b> Given a settled Kalshi contract's rules and a frozen evidence text, answer YES, NO or ABSTAIN. The study set is 666 real markets from 100 events in 19 series (8 daily-temperature, 7 economics, 4 finance; closed Sep 11 to Nov 16, 2026). Gold labels are exact: Kalshi's own strike applied to the settled value. Dev has 162 items (25 events) and test 504 (75 events); no event is in both. Evidence is the NWS daily climate report for weather (its value matches Kalshi's on 366 of 367 station-days) and the official reading in one line for economics and finance. A harder variant gives both the preliminary and the final report.</p>
-<p><b>Methods</b> (same model, decoding, evidence and system prompt). B0 always NO; B1 no evidence; C1 direct answer (one JSON verdict); C2 chain of thought, then the verdict; <b>C4 spec + code</b>: (1) the LLM turns the rules alone into a JSON spec (quantity, unit, comparator, threshold or bounds); (2) the LLM extracts the value and a quote of at most 10 words from the evidence, seeing the quantity with the spec's bounds masked; (3) Python applies the spec. Every JSON answer of every method gets one retry if unusable, and C4's value must appear in its quote and the quote in the evidence. Oracle swaps O1 (gold spec) and O2 (gold value) locate the failing step. <b>Model:</b> Llama 3.1 8B (the 8B model of our plan), 4-bit, run locally through Ollama at temperature 0. Every call is cached, every output records its pipeline version and prompt hash, 15 unit tests cover the plumbing, and one script (<code>run_loops.sh</code>) regenerates each loop.</p>
-<p><b>Evaluation harness</b> (<code>src/loop_eval.py</code>, run after every loop at three levels). <b>L1 components:</b> spec against the gold spec, value against the gold value, quote found in the evidence, retries, answers cut off. <b>L2 end to end:</b> strict accuracy (no format repair), balanced accuracy, B0 on the same items, and paired differences with a bootstrap over events, both between methods and against the same method in earlier loops (with items fixed and broken). <b>L3 behaviour:</b> accuracy by item type, the direction of errors, where a wrong value came from, and the oracle swaps.</p>
+<h2>Response to the Milestone 2 feedback</h2>
+<p>We got two main comments: focus on when and why structured execution helps rather than on showing that C4 wins, and stop relying on artificial edited contracts. We now evaluate only on real settled Kalshi markets, with official evidence for the settled value and Kalshi's outcome as the label, and break results down by model and item properties (distance to the threshold, a flipping distractor in the evidence, one or two bounds), tracing each error to a pipeline step. Since our first draft we have run the planned Llama 3.1 8B locally, improved the pipeline in three evaluate-and-fix loops on dev, and run the frozen pipeline once on the ${tC4.n} test items.</p>
 
-<h2>2. Baseline and current results</h2>
-<table><tr><th>Accuracy, % (balanced accuracy)</th><th>Dev, loop 0 (draft pipeline)</th><th>Dev, frozen (v3c)</th><th>Test, frozen, once</th><th>Dev weather, 2 reports</th><th>Test weather, 2 reports</th></tr>
-<tr><td>Items</td>${COLS.map(s => `<td class="r">${s ? ov(s, 'C1_direct').n : '–'}</td>`).join('')}</tr>
-${b0row}${t1row('B1 no evidence', 'B1_no_evidence')}${t1row('C1 direct', 'C1_direct')}${t1row('C2 chain of thought', 'C2_cot')}${t1row('C4 spec + code', 'C4_spec_code')}
-${t1row('O1: C4 with the gold spec', 'O1_C4_gold_spec')}${t1row('O2: C4 with the gold value', 'O2_C4_gold_value')}
-${pairRow('C4_spec_code', 'C1_direct', 'C4 − C1, points [95% CI]')}${pairRow('C4_spec_code', 'C2_cot', 'C4 − C2, points [95% CI]')}
+<h2>1. System implemented so far</h2>
+<p><b>Data.</b> ${D.markets.toLocaleString('en-US')} settled markets from ${D.series} series through Kalshi's public API (closed ${D.first_close} to ${D.last_close}). Applying each market's structured threshold to its final value gives back Kalshi's outcome on ${D.gold_agree_numeric.toLocaleString('en-US')} of the ${D.numeric_value.toLocaleString('en-US')} markets with a numeric value, so labels are exact without hand annotation. <b>Evidence.</b> For weather, the NWS daily climate report for the station the rules name (the rules cite The Weather Company; the NWS value matches Kalshi's on ${stationDays - D.value_mismatch} of ${stationDays} station-days). The report also lists the record, normal, departure, last year's value and the other daily extreme; on ${Math.round(100 * D.weather_dflip_share)}% of weather items one of these would flip the answer. A harder version gives both the preliminary and the final report. Finance and economics evidence is one line with the official value. <b>Study set.</b> ${D.study} markets from ${D.events} events (${D.by_domain.weather} weather, ${D.by_domain.fin} finance, ${D.by_domain.econ} economics), split by event into dev (${D.by_split.dev} items, ${D.events_by_split.dev} events) and test (${D.by_split.test} items, ${D.events_by_split.test} events). Prompts change only on dev; test was run once, after the freeze.</p>
+<p><b>Methods</b> (same model, evidence, system prompt and temperature 0). B0 always NO; B1 the contract without evidence; C1 direct answer; C2 chain of thought; <b>C4 spec + code</b>: (1) the LLM turns the rules alone into a JSON spec (quantity, comparator, threshold or bounds); (2) the LLM extracts the value with a quote of at most 10 words, seeing the quantity with the spec's bounds masked; (3) Python applies the spec. Code checks every answer: unusable JSON gets one retry in <i>every</i> method, and C4's value must be in its quote and the quote in the evidence. O1 and O2 are C4 with the gold spec or the gold value, to locate errors. C3 (the spec applied in prose) is implemented but has only run on a 12-item pilot. <b>Models.</b> Llama 3.1 8B, the small model of our plan, now runs locally through Ollama (4-bit, 8k context), so Groq's free-tier limits, which stopped our first runs, no longer apply. The first draft's dev runs on ALLaM 2 7B, Qwen 3.8 27B (reasoning off) and gpt-oss 20B (Groq, draft pipeline) are kept for comparison.</p>
+<p><b>Scoring and evaluation.</b> Strict scoring needs the exact output format; tolerant scoring re-reads the saved outputs with format repairs only, so the gap is pure format failure. On Llama the gap is 0 after loop 1, so strict is our main score. <code>src/loop_eval.py</code> evaluates every run at three levels: <b>L1 components</b> (spec against the gold spec, value against the gold value, quote found in the evidence, retries, answers cut off); <b>L2 end to end</b> (strict and balanced accuracy beside B0, paired differences with a bootstrap over events, between methods and against the same method in earlier loops); <b>L3 behaviour</b> (accuracy by item type, error direction, where a wrong value came from, oracle swaps). All calls are cached, outputs record the pipeline version and prompt hash, and 15 unit tests cover the plumbing.</p>
+
+<h2>2. Baseline results</h2>
+<p><b>B0, always NO</b>, gets ${pct(b0dev)} on dev and ${pct(B0(t))} on test (${pct(b0devW)} on dev weather, where few markets resolve YES); balanced accuracy does not reward it. <b>B1, no evidence</b>, is at B0: Qwen 27B ${pct(qB1.acc)} on ${qB1.n} dev items and Llama 8B ${pct(tB1.acc)} on test, balanced accuracy ${qB1.bal_acc.toFixed(2)} and ${tB1.bal_acc.toFixed(2)}. The models do not know these outcomes, so the task measures reading the rules and the evidence. <b>C1, direct answer</b>, is our main baseline: on dev ${pct(aC1.acc)} with ALLaM 7B (only ${num(aC1.acc - b0dev)} points above B0), 100% with Qwen 27B, ${pct(gpt.overall.C1_direct.acc)} with gpt-oss 20B on two reports, and ${pct(ov(d0, 'C1_direct').acc)} with Llama 8B; ${pct(tC1.acc)} on test (balanced ${tC1.bal_acc.toFixed(3)}).</p>
+
+<h2>3. Current results</h2>
+<table><tr><th>Model</th><th>Pipeline</th><th>Evidence</th><th>Split</th><th>Items</th><th>B0</th><th>C1</th><th>C2</th><th>C4</th><th>C4 − C1 [95% CI]</th><th>C4 − C2 [95% CI]</th></tr>
+${t1html}
 </table>
-<p class="cap">Table 1. Strict scoring; differences are paired on items with a bootstrap over events (bold: the interval excludes 0). B1 was run only in loop 0 and on test.</p>
-<p><b>Baselines.</b> Without evidence the model is at the floor (B1 ${pct(tB1.acc)} on test against B0 ${pct(B0(t))}, balanced ${tB1.bal_acc.toFixed(2)}): it does not know these outcomes, so the task measures reading the rules and the evidence, not memory. C1 is the simplest credible baseline and is already strong (${pct(tC1.acc)} on test).</p>
-<p><b>Current result (test, run once on the frozen pipeline).</b> C4 ${pct(tC4.acc)}, C2 ${pct(tC2.acc)}, C1 ${pct(tC1.acc)}. C4 − C1 = ${ci(t41)}, C4 − C2 = ${ci(t42)}, C2 − C1 = ${ci(t21)} points. On held-out events the dev order holds and all three intervals exclude 0. C4 makes no error on ${tC4.n} items: every spec decides correctly on the gold value, every extracted value is right and every quote is in the evidence; the grounding check fired on ${pct(tC4.retried)} of items and fixed ${c4Fixed} verdict (first attempt ${pct(tC4.acc_first)}). The cost is tokens: C4 uses ${Math.round(tC4.tokens)} per item over two calls, C2 ${Math.round(tC2.tokens)}, C1 ${Math.round(tC1.tokens)}.</p>
-<p><b>Experiments completed:</b> baselines B0, B1 and C1 (E1 of our plan); C1, C2 and C4 on dev in 6 pipeline versions and once on test (E2); oracle swaps O1 and O2 (part of E4); a harder evidence kind (two reports); JSON mode on/off. Earlier, on Groq (teammates' runs, draft pipeline): ALLaM 7B, Qwen 27B and gpt-oss 20B on dev.</p>
-
+<p class="cap">Table 1. Strict accuracy, %. B0 always answers NO on the same items. A grey number is the items run, for Groq runs the free tier cut short; differences are in points, paired on shared items, with a bootstrap over events (bold: the interval excludes 0). ALLaM's tolerant C4 is ${pct(aC4.acc_tol)} (C4 − C1 ${ci(aPairTol)}); Llama's tolerant scores equal its strict ones.</p>
 <figure>${FIG}</figure>
-<p class="cap">Figure 1. A: dev accuracy after each loop (B0 = ${pct(B0(d0))} is below the axis). B: the frozen pipeline; grey tick = always NO on the same items.</p>
+<p class="cap">Figure 1. A: dev accuracy after each loop (Table 2). B: the frozen pipeline once on test, by item type (as the first draft's Figure 1B did for ALLaM 7B); grey tick = always NO on the same items; right: C4 − C1 in points.</p>
+<p><b>On held-out test events the frozen pipeline ranks C4 &gt; C2 &gt; C1, and every paired gap excludes 0</b>: C4 − C1 ${ci(t41)}, C4 − C2 ${ci(t42)}, C2 − C1 ${ci(t21)}. C4 makes no error on ${tC4.n} items. <b>When does structure help?</b> As in the first draft, where the direct answer is weak, and on the same item types: weather (C4 − C1 ${gain(tSl('domain', 'weather'))} on test), items near the threshold (${gain(tSl('near', 'True'))} against ${gain(tSl('near', 'False'))} far) and two-bound ranges (${gain(tSl('shape', 'between (2 bounds)'))} against ${gain(tSl('shape', 'one-sided'))} one-sided). On one-line finance and economics evidence C1 is already at ${pct(tSl('domain', 'econ').C1_direct)} to ${pct(tSl('domain', 'fin').C1_direct)}, and Qwen 27B leaves nothing to improve. Unlike ALLaM (C1 ${pct(aSl('distractor_flip', true).C1_direct)} with a flipping distractor against ${pct(aSl('distractor_flip', false).C1_direct)} without), Llama's direct answer is barely affected by distractors (${pct(tSl('distractor_flip', 'True').C1_direct)} against ${pct(tSl('distractor_flip', 'False').C1_direct)}). The draft's strict reversal (ALLaM: C4 ${sgn(aC4.acc - aC1.acc)} points against C1) does not occur on Llama, whose pipeline now handles the format itself; whether it also disappears for ALLaM is plan item 1. The cost is tokens: C4 uses ${Math.round(tC4.tokens)} per item over two calls, C2 ${Math.round(tC2.tokens)}, C1 ${Math.round(tC1.tokens)}.</p>
 
-<h2>3. What worked and what failed</h2>
+<h2>4. Experiments and comparisons completed</h2>
+<p><b>Since the first draft</b> (Llama 3.1 8B): three evaluate-and-fix loops on dev, six pipeline versions with B1, C1, C2 and C4 (Table 2); JSON mode on and off; the oracle swaps O1 and O2 on dev weather with two reports; the frozen pipeline once on test (${tC4.n} items: B1, C1, C2, C4) and on test weather with two reports (300 items: C1, C2, C4, O1, O2). <b>From the first draft</b> (Groq, draft pipeline): B1 and C1 on ALLaM 7B and Qwen 27B, C4 on ALLaM (all dev) and Qwen (25 items), C2 on part of dev, gpt-oss 20B on dev weather with two reports, and two spec formats on a 12-item pilot.</p>
+
+<h2>5. What worked</h2>
 <ul>
-<li><b>Executing the spec worked.</b> Llama never got the rule wrong: C4's specs decide correctly on the gold value for ${pct(c4(d3c).spec_decides)} of dev and ${pct(c4(t).spec_decides)} of test items, and on two reports the gold spec (O1) fixes ${b2or['fixed by gold spec only (reading the rule)']} of C4's ${b2or.c4_wrong} errors while the gold value (O2) fixes ${b2or['fixed by gold value only (finding the value)'] + b2or['fixed by either']}. Every C4 error we have seen comes from <i>finding the value</i>.</li>
-<li><b>Free-text answers fail at applying the rule, mostly toward YES.</b> On test, C1's ${tBias.C1_direct.errors} errors include ${tBias.C1_direct.yes_on_no} YES-on-NO, and ${nycWrong1} of the ${tBias.C1_direct.errors} are on one market, NYC low temperature (C1 ${pct(nycAcc1)} there, ${pct(restAcc1)} elsewhere). C1 scores ${pct(shapeOf(tShape, 'between (2 bounds)').C1_direct)} on two-bound ranges against ${pct(shapeOf(tShape, 'one-sided').C1_direct)} on one-sided rules, and in ${nMultiYes} of ${nRange} range events it says YES to more than one bucket, which cannot all be true. C2's reasoning shows the likely cause: all ${c2WrongVerdicts} of its wrong verdicts state the right value and then compare it wrongly ("49°F, which is less than 46°F"; "54°F … within the range of 59-60°F"); its other ${tBias.C2_cot.abstain_or_invalid} errors are abstentions after misreading the rule. That comparison is the step C4 hands to code.</li>
-<li><b>Prompt changes leak across steps.</b> One sentence about the evidence source (loop 2) changed how the spec writer phrased the quantity, and the extractor then copied the threshold as the value. An explicit instruction did not stop it (3b); masking in code did (3c). For an 8B model, a rule stated in the prompt is not a guarantee.</li>
-<li><b>JSON mode hurt.</b> Forcing a JSON object turned 3 correct NO answers of C1 into confident YES; it added nothing to C4.</li>
-<li><b>Two reports are harder for everyone, least for C4.</b> C4 loses ${num(ov(d3c, 'C4_spec_code').acc - ov(b2d, 'C4_spec_code').acc)} points on dev weather (its ${b2C4.wrong_value_from['preliminary report'] || 0} wrong values are all the <i>preliminary</i> report's), C1 and C2 lose more: C2 abstains saying "the final value is not available" when it is, and C1's YES bias spreads.</li>
-<li><b>Negative result from the draft.</b> On ALLaM 7B (Groq), strict C4 was ${pct(dA4.acc)} against C1 ${pct(dA1.acc)}; ${dAfmt} of ${dAerr} C4 errors were format failures. Llama 8B makes none, so the strict-C4 collapse was a property of that model, not of the pipeline. We could not re-test ALLaM with the new checks (no Groq key on the machine the loops ran on).</li>
+<li><b>Executing the spec.</b> Llama never got the rule wrong: C4's specs decide correctly on the gold value for ${pct(c4(d3c).spec_decides)} of dev and ${pct(c4(t).spec_decides)} of test items. On two reports the gold value (O2) fixes ${b2or['fixed by gold value only (finding the value)'] + b2or['fixed by either']} of C4's ${b2or.c4_wrong} dev errors and the gold spec (O1) ${b2or['fixed by gold spec only (reading the rule)']}: every C4 error Llama has made is in <i>finding the value</i>, never in reading or applying the rule.</li>
+<li><b>Handling the format inside the pipeline</b>, as the first draft planned (P1): with short quotes and one checked retry, Llama makes no format failure after loop 1, so strict scoring is the result, not tolerant.</li>
+<li><b>Grounding checks in code</b> (the value must be in its quote, the quote in the evidence) and masking the spec's bounds before extraction: C4 on dev went from ${pct(ov(d2, 'C4_spec_code').acc)} to ${pct(ov(d3c, 'C4_spec_code').acc)}, right on the first attempt; on test the check fired on ${pct(tC4.retried)} of items and fixed ${c4Fixed} verdict.</li>
+<li><b>The three-level evaluation.</b> L1 found a leak that accuracy could not show: the spec was right, but its quantity text carried the threshold to the extractor (Section 7).</li>
+<li><b>Real markets</b> give exact labels and hard cases: ${D.dev_near} of 162 dev items are near the threshold and ${D.dev_dflip} have a flipping distractor.</li>
 </ul>
 
-<h2>4. Iterations and improvements</h2>
+<h2>6. What failed</h2>
+<ul>
+<li><b>JSON mode</b> turned 3 correct C1 answers into YES (${ci(vs(d1, 'loop1_nojson', 'C1_direct'))}), so we dropped it. <b>Prompt instructions across steps:</b> the loop-2 source note changed how the spec writer phrased the quantity and cost C4 ${sgn(ov(d2, 'C4_spec_code').acc - ov(d1n, 'C4_spec_code').acc)} points on dev; telling it to leave the threshold out did not work (${leak3b} of 162 still named it), only code did.</li>
+<li><b>C1's YES bias</b> is untouched: on test C1 is ${pct(nycAcc1)} on NYC low temperature. No loop targeted direct answers.</li>
+<li><b>Two reports</b> remain harder for every method; C4's errors there all take the <i>preliminary</i> report's value.</li>
+<li><b>From the first draft:</b> strict C4 on ALLaM 7B was below C1 (${pct(aC4.acc)} against ${pct(aC1.acc)}); ALLaM's direct answer was below B0 on weather (${pct(aSl('domain', 'weather').C1_direct)} against ${pct(b0devW)}); with two reports ALLaM looped near its 4,096-token context. We could not re-run the Groq models on the new pipeline (no Groq key where the loops ran).</li>
+<li><b>Ceiling.</b> With one clean report, C4 is at 100% on dev and test, so these items can no longer measure improvements to C4.</li>
+</ul>
+
+<h2>7. Failure analysis and likely causes</h2>
+<p><b>Direct answers apply the rule wrongly, mostly toward YES</b> (Llama 8B, test). C1's ${tBias.C1_direct.errors} errors include ${tBias.C1_direct.yes_on_no} YES on a NO market, and ${nycWrong1} are on NYC low temperature (${pct(nycAcc1)} there, ${pct(restAcc1)} elsewhere). C1 scores ${pct(tSl('shape', 'between (2 bounds)').C1_direct)} on two-bound ranges against ${pct(tSl('shape', 'one-sided').C1_direct)} on one-sided rules, and in ${nMultiYes} of ${nRange} range events it says YES to more than one bucket, which cannot all be true. C2's reasoning shows the cause: all ${c2WrongVerdicts} of its wrong verdicts state the right value and then compare it wrongly ("49°F, which is less than 46°F"; "54°F … within the range of 59-60°F"); its other ${tBias.C2_cot.abstain_or_invalid} errors are abstentions after misreading the rule (3 economics items ask for the previous month's number). This matches ALLaM in the first draft (${aErr.all.yes_on_no} of its ${aErr.all.c1_errors} C1 errors were YES on NO), so the YES bias is not specific to one model. That comparison is the step C4 hands to Python; why NYC low in particular is still open.</p>
+<p><b>C4's value step</b> (Llama, dev, loops 2 and 3). After the source note C4 returned values that contradict their own quote (4.1 and 4.7 next to "…: 3.7"). Cause: the spec writer's quantity text, which the extractor sees, now named the threshold in ${leak2} of 162 specs, and the extractor copied it. On ALLaM (first draft) the strict C4 errors were format, not reasoning: ${aCut} ran out of tokens copying fixed-width report lines, ${aSlip} put both bounds in the threshold field, and only ${aVal} were wrong values (last year's value, the normal, another number); gpt-oss 20B's 3 wrong values were the record high.</p>
+<p><b>Two reports.</b> On dev weather C4's ${b2or.c4_wrong} errors take the preliminary report's value (O2 fixes them); C2 abstains ${b2bias.C2_cot.abstain_or_invalid} times (3 say the final value "is not available" when it is); C1's ${b2bias.C1_direct.errors} errors are the same YES bias (only ${c1PrelimMatch} matches the preliminary value).${tbText} Real revisions are rare: the reports differ on ${D.revisions.dev.differs} of ${D.revisions.dev.n} dev and ${D.revisions.test.differs} of ${D.revisions.test.n} test weather items and flip ${D.revisions.dev.flips} outcomes in each.</p>
+
+<h2>8. Changes attempted and their effects</h2>
+<p><b>Before the loops</b> (first draft): one "threshold" field for one-sided specs (pilot C4 ${PILOT.C4_spec_code.correct} → ${PILOT.C4_v2_same_items.correct} of 12, all 8 errors were format); a forced YES or NO for B1 (it abstained on ${PILOT.B1_no_evidence.abstain} of 12); a 320-token output floor for ALLaM, which wrote text before its JSON; and a report-parser fix (dev items with a flipping distractor 15 → ${D.dev_dflip}). <b>The loops</b> (Llama 8B, dev; each loop changes one thing and is judged against the previous one):</p>
 <table><tr><th>Loop</th><th>Change (pipeline version)</th><th>Why (the evidence from the previous loop)</th><th>Effect on dev (paired, points [95% CI])</th></tr>
 ${loopRows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('\n')}
 </table>
-<p class="cap">Table 2. Each loop changes one thing (3b changed two, both aimed at the same leak). C1 and C2 are unchanged by loop 3 (their prompts are untouched). The pipeline was frozen at 3c before the test split was run.</p>
-<p>Dev is now at the ceiling for C4, so further dev changes cannot be measured; only harder items can separate the methods.</p>
+<p class="cap">Table 2. 3b changed two things, both aimed at the same leak. C1 and C2 do not change in loop 3 (their prompts are untouched). The pipeline was frozen at 3c (prompt hash 58c7e9fe1a30) before the test split was run.</p>
 
-<h2>5. Remaining gaps against our success criteria</h2>
+<h2>9. Remaining gaps relative to our success criteria</h2>
 <ul>
-<li><b>H1 (primary, pre-registered): C4 − C2 on 360 <i>edited</i> contracts with a 70B model.</b> Not yet testable: the edited-contract set (D2) is not built and the 70B model has not run. On real markets, C4 − C2 on test is ${ci(t42)}${sig(t42) ? ', in H1\'s direction and significant, but on unedited contracts with the 8B model and with both methods near the ceiling' : ', not significant; both methods are near the ceiling'}, so real markets alone cannot settle H1.</li>
-<li><b>H2 (the C1-to-C4 gain is larger for 8B than 70B):</b> only the 8B model ran on the frozen pipeline. <b>H3</b> (spec disagreement predicts errors), C2 with self-consistency at matched tokens, C3 and B2: not run.</li>
-<li><b>Met:</b> C4 within 3 points of C1 in balanced accuracy (test: C4 ${tC4.bal_acc.toFixed(3)}, C1 ${tC1.bal_acc.toFixed(3)}); same model, decoding, evidence and system prompt for every method; no method hit its output cap (C2 uses ${Math.round(ov(d3c, 'C2_cot').tokens)} tokens per item in total, C4 ${tok(d3c)} over two calls); retries, tokens and prompt hashes reported; prompts frozen before test.</li>
-<li><b>Evidence:</b> the plan's search bundles (top 10 Exa results) were replaced by the official source text, so finding the value is only stressed by the two-report variant.</li>
+<li><b>Main comparison</b> (it replaced Milestone 2's C4 − C2 on edited contracts): C4 − C1 and C4 − C2 by model and item type on test under strict scoring. Done for one model: on Llama 8B both gaps exclude 0. ALLaM 7B, Qwen 27B and gpt-oss 20B have not run on the frozen pipeline or on test, so the "by model" half is open.</li>
+<li><b>Ceiling.</b> With one official report C4 is at 100%, so harder evidence (real release text for finance and economics, two reports) is needed to separate C4 from C2.</li>
+<li><b>Fair compute.</b> No answer reached its cap (C2: at most ${c2MaxOut} of 400 output tokens; C4: 320 per call), but the caps are not equal, and the compute-matched C2-SC has not run.</li>
+<li><b>Locating errors.</b> Spec and value are checked against exact gold on every item; O1 and O2 ran only on weather with two reports; C3 and B2 have not run; evidence citations of C1 and C2 are not scored. <b>Uncertainty (H3)</b> is not implemented. <b>Scale:</b> the largest model on the frozen pipeline is 8B (planned: 70B); no KalshiBench comparison, since we dropped web search evidence.</li>
 </ul>
 
-<h2>6. Plan for the final two weeks (prioritized)</h2>
+<h2>10. Prioritized plan for the final two weeks (if we fall behind, we cut from the bottom)</h2>
 <ol>
-<li><b>P1, Nov 20 to 24 (Pranjal): H1 as planned, smaller.</b> Edit 60 test contracts (threshold, comparator, inclusive bound, date) so the edited rule and the obvious reading disagree; C1, C2 and C4 on the frozen pipeline. This is where we expect C4 and C2 to separate.</li>
-<li><b>P1, Nov 20 to 23 (Devansh): harder evidence.</b> The real release text for economics and finance (BLS CPI, AAA gas page) and adjacent-day reports, so finding the value is tested beyond weather; and pick the final report on two-report evidence.</li>
-<li><b>P1, Nov 21 to 25 (Abhinav): scale and the weak model (H2).</b> The frozen pipeline on ALLaM 7B and one larger model (Llama 3.1 70B or gpt-oss 120B on a paid Groq tier), dev and test: do the format and grounding checks close ALLaM's strict-C4 gap?</li>
-<li><b>P2, Nov 24 to 28 (Abhinav): is it execution or grounding?</b> C3 (C4's spec and value, but the LLM applies the rule in prose) and C2 with the same grounding checks, on the test items where C1 or C2 failed plus a matched sample: if C3 repeats C2's comparison errors, the gain comes from executing the rule. Then H3 and C2 with self-consistency on a dev subset.</li>
-<li><b>P3, Nov 28 to Dec 3 (all):</b> hand-label 30 errors per method by step and cause, the demo, and the final report.</li>
+<li><b>P1, Nov 20 to 24 (Devansh): the "by model" half.</b> The frozen pipeline on ALLaM 7B, Qwen 27B and gpt-oss 20B (paid Groq tier), dev and then test once, plus B2: does handling the format in the pipeline remove ALLaM's strict-C4 collapse?</li>
+<li><b>P1, Nov 20 to 25 (Devansh): harder evidence.</b> Real release text for finance and economics (BLS CPI release, AAA gas price page), so finding the value is tested beyond weather and C4 is off the ceiling; dev, freeze, test once.</li>
+<li><b>P1, Nov 22 to 26 (Pranjal): explain the result.</b> The event-clustered regression of when C4 helps (item type × model); C3, the spec applied in prose, to test whether the gain comes from executing the comparison (C2's errors say it should); C2-SC at matched tokens; a router picked on dev and scored on test, using only features known before answering.</li>
+<li><b>P2, Nov 24 to 27 (Abhinav): the two-report error.</b> The spec names which release settles the market and the extractor quotes from that report; a loop on dev, then the two-report test once more.</li>
+<li><b>P3, if time (Abhinav, Pranjal):</b> a larger model (gpt-oss 120B or Llama 3.1 70B) and spec agreement (H3) on a dev subset; if they do not fit, the final report says they were dropped.</li>
+<li><b>Nov 28 to Dec 3 (all):</b> hand-label 30 errors per method by stage and cause, then the demo and the final report.</li>
 </ol>
 </body></html>`;
 
