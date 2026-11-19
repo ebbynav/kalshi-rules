@@ -16,6 +16,14 @@ Paired differences (95% CI, bootstrap over events)
 | C4_spec_code - C1_direct | tolerant  | 162 |  0.043 |    0.006 |     0.095 |
 
 
+Against earlier loops (this loop minus the baseline, same method; fixed = wrong before and right now)
+
+| baseline   | method       |   n |   diff |   ci_low |   ci_high |   fixed |   broken |
+|:-----------|:-------------|----:|-------:|---------:|----------:|--------:|---------:|
+| loop0      | C1_direct    | 162 |      0 |        0 |         0 |       0 |        0 |
+| loop0      | C4_spec_code | 162 |      0 |        0 |         0 |       0 |        0 |
+
+
 ## L1 components (spec and value steps)
 
 - **C4_spec_code**: n 162, spec_parsed 1.0, spec_valid 1.0, spec_exact 0.926, spec_decides 1.0, spec_decides_tol 1.0, spec_slips {}, value_ok 1.0, value_ok_tol 1.0, value_null 0.0, quote_found 1.0, wrong_value_from {}, cut_off 0.0, json_rejected 0.0

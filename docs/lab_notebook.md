@@ -186,3 +186,41 @@ when an answer fails.
 - ALLaM 7B (the weak model in the draft) could not be re-run: there is no Groq key on this machine.
 - Dev is now at the ceiling for C4, so further dev changes cannot be measured. Only test (and harder evidence) can
   separate the methods.
+
+## Test: the frozen pipeline once on held-out events (v3c_nojson) — Llama 3.1 8B, 504 items
+Run once, after the freeze (`STEP=test FROZEN=v3c_nojson ./run_loops.sh`). No prompt or code changed after it.
+Test events never appear in dev (split by event).
+
+| method | strict | balanced | first attempt | retried | YES rate (gold 26.6%) | tokens/item | s/item |
+|---|---|---|---|---|---|---|---|
+| B0 always NO | 73.4% | 50.0% | | | 0% | | |
+| B1 no evidence | 73.2% | 49.9% | 73.2% | 0% | 0.2% | 385 | 5.5 |
+| C1 direct | 94.6% | 94.9% | 94.6% | 0% | 29.6% | 619 | 5.0 |
+| C2 chain of thought | 97.4% | 97.5% | 97.4% | 0% | 27.6% | 743 | 19.4 |
+| **C4 spec + code** | **100%** | **100%** | 99.8% | 0.4% | 26.6% | 961 | 14.1 |
+
+Paired differences (bootstrap over events): C4−C1 **+5.4 [2.5, 8.8]**, C4−C2 **+2.6 [1.0, 4.3]**,
+C2−C1 +2.8 [0.7, 5.3]. All three exclude 0.
+
+**L1.** Every spec decides correctly on the gold value; 95.2% match the gold spec field for field. The other 24
+are all S&P hourly contracts written as `> 7789.9999` instead of `>= 7790`, the same rule. Every extracted value
+is right and every quote is in the evidence. The grounding check fired twice (one Miami event): the first answer was
+82 with a quote that held no number; the retry quoted "MAXIMUM 83" and fixed one verdict (first attempt 99.8%).
+
+**L3: where the free-text methods fail.**
+- **C1 (27 errors): 19 are NYC low temperature** (C1 47.2% on its 36 items, 98.3% on the other 468); 21 of 27 say
+  YES on a NO item, 17 of them on two-bound range buckets. C1 is 89.9% on ranges vs. 98.6% on one-sided rules. In
+  7 of 55 range events C1 says YES to more than one bucket of the same event, which cannot all be true.
+- **C2 (13 errors): 9 wrong verdicts, and all 9 state the right value and then compare it wrongly**: "49°F, which
+  is less than 46°F", "54°F … within the range of 59-60°F", "84°F … higher than the 83-84° range", "7719.07 is
+  above 7719.9999". 7 of the 9 are NYC low. The other 4 abstain after misreading the rule: 3 econ items ask for the
+  previous month's number, and 1 Miami item asks for a "Weather Company" value.
+- **C4 (0 errors).** The YES rate equals the gold rate, and no range event gets two YES buckets.
+- B1 (no evidence) is B0: without evidence the model answers NO, so the evidence carries the result.
+
+**Inference.** On held-out events the dev pattern holds and is stronger: C4 > C2 > C1, all paired gaps significant.
+The free-text errors concentrate where the rule application is hardest to do in prose (two-bound ranges, "less
+than" on low temperatures) and C2's reasoning shows them as comparison mistakes after a correct reading. That is
+exactly the step C4 hands to code. Two caveats keep this from being a general claim: the standard evidence is one
+clean report that names the value, so finding the value is easy (C4's hard step); and the M2 primary test (edited
+contracts, 70B) has not been run.

@@ -23,6 +23,10 @@
 | loop3        | ollama/llama3.1-8b-8k | report      | dev     | C4_spec_code     | 162 |    0.994 |      0.994 |       0.969 |     0.996 | 0.704 |     0.031 |  905.673 |
 | loop3b       | ollama/llama3.1-8b-8k | report      | dev     | C4_spec_code     | 162 |    1     |      1     |       0.994 |     1     | 0.704 |     0.006 |  908.049 |
 | loop3c       | ollama/llama3.1-8b-8k | report      | dev     | C4_spec_code     | 162 |    1     |      1     |       1     |     1     | 0.704 |     0     |  906.019 |
+| test         | ollama/llama3.1-8b-8k | report      | test    | B1_no_evidence   | 504 |    0.732 |      0.732 |       0.732 |     0.499 | 0.734 |     0     |  384.8   |
+| test         | ollama/llama3.1-8b-8k | report      | test    | C1_direct        | 504 |    0.946 |      0.946 |       0.946 |     0.949 | 0.734 |     0     |  618.677 |
+| test         | ollama/llama3.1-8b-8k | report      | test    | C2_cot           | 504 |    0.974 |      0.974 |       0.974 |     0.975 | 0.734 |     0     |  742.738 |
+| test         | ollama/llama3.1-8b-8k | report      | test    | C4_spec_code     | 504 |    1     |      1     |       0.998 |     1     | 0.734 |     0.004 |  960.905 |
 | loop2        | ollama/llama3.1-8b-8k | report_both | dev     | C1_direct        |  84 |    0.905 |      0.905 |       0.905 |     0.943 | 0.833 |     0     | 1247.62  |
 | loop3        | ollama/llama3.1-8b-8k | report_both | dev     | C1_direct        |  84 |    0.905 |      0.905 |       0.905 |     0.943 | 0.833 |     0     | 1247.62  |
 | loop3b       | ollama/llama3.1-8b-8k | report_both | dev     | C1_direct        |  84 |    0.905 |      0.905 |       0.905 |     0.943 | 0.833 |     0     | 1247.62  |

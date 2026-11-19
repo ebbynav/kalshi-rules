@@ -109,6 +109,58 @@
    "ci_high": 0.071
   }
  ],
+ "L2_vs_baseline": [
+  {
+   "baseline": "loop0",
+   "method": "C1_direct",
+   "n": 162,
+   "diff": -0.019,
+   "ci_low": -0.044,
+   "ci_high": 0.0,
+   "fixed": 0,
+   "broken": 3
+  },
+  {
+   "baseline": "loop0",
+   "method": "C2_cot",
+   "n": 162,
+   "diff": 0.0,
+   "ci_low": 0.0,
+   "ci_high": 0.0,
+   "fixed": 0,
+   "broken": 0
+  },
+  {
+   "baseline": "loop0",
+   "method": "C4_spec_code",
+   "n": 162,
+   "diff": 0.0,
+   "ci_low": 0.0,
+   "ci_high": 0.0,
+   "fixed": 0,
+   "broken": 0
+  },
+  {
+   "baseline": "loop1_nojson",
+   "method": "C1_direct",
+   "n": 162,
+   "diff": -0.019,
+   "ci_low": -0.044,
+   "ci_high": 0.0,
+   "fixed": 0,
+   "broken": 3
+  },
+  {
+   "baseline": "loop1_nojson",
+   "method": "C4_spec_code",
+   "n": 162,
+   "diff": 0.0,
+   "ci_low": 0.0,
+   "ci_high": 0.0,
+   "fixed": 0,
+   "broken": 0
+  }
+ ],
  "L1_components": {
   "C4_spec_code": {
    "n": 162,

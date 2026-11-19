@@ -62,7 +62,9 @@ uv venv --python 3.13 && uv pip install -r requirements.txt pytest
 brew install ollama && brew services start ollama && ollama pull llama3.1:8b
 ollama create llama3.1-8b-8k -f ollama/Modelfile          # Llama 3.1 8B with an 8k context
 .venv/bin/python -m pytest -q tests                        # no model calls
-STEP=loop0 ./run_loops.sh    # then loop1, loop2, loop3, loop3b (dev), and STEP=test FROZEN=<pipeline> once
+STEP=loop0 ./run_loops.sh    # then loop1, loop2, loop3, loop3b, loop3c (dev)
+STEP=test FROZEN=v3c_nojson ./run_loops.sh        # once, after the freeze (504 test items)
+STEP=test_both FROZEN=v3c_nojson ./run_loops.sh   # once, two-report evidence (300 weather test items)
 ```
 Each loop is one pipeline version in `config.PIPELINES` (`v0` is the draft's prompts, byte for byte). Outputs go to
 `runs/<loop>/<model>/<evidence>/<method>.jsonl`; `src/loop_eval.py` writes the three-level evaluation (components,
@@ -78,13 +80,19 @@ python3 check_evidence.py && python3 sample.py && python3 features.py && python3
 ```
 
 ## Milestone 3 report
+Final version (from the loop outputs; every number is read from `results/loops/*/summary.json` and the test run
+records, and a missing number stops the build):
+```bash
+cd src && ../.venv/bin/python m3_loops_figure.py && cd .. && node docs/make_m3_final_pdf.js   # docs/Milestone3_Report.pdf
+```
+Earlier draft (Groq runs on the draft pipeline):
 ```bash
 cd src && python3 m3_report.py && python3 m3_numbers.py   # tables and numbers (needs the runs and the call cache)
 python3 m3_baseline.py && python3 m3_figure.py            # B0 always-NO baseline (needs only the study items), figure
 cd ../docs && node make_m3_pdf.js                         # docs/Milestone3_Report_v2.pdf
 ```
 Every number in the PDF is read from `results/m3/numbers.json` or `results/m3/b0.json`; a missing number stops the
-build. `docs/Milestone3_Progress_Report.pdf` is the first draft, kept for reference.
+build. `docs/Milestone3_Progress_Report.pdf` is the first draft and `docs/Milestone3_Report_v2.pdf` the second, kept for reference.
 Strict scoring needs the exact output format. Tolerant scoring re-reads the saved outputs with format repairs
 only (no new LLM calls), so the gap between the two is pure format failure.
 
