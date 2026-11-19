@@ -224,3 +224,31 @@ than" on low temperatures) and C2's reasoning shows them as comparison mistakes 
 exactly the step C4 hands to code. Two caveats keep this from being a general claim: the standard evidence is one
 clean report that names the value, so finding the value is easy (C4's hard step); and the M2 primary test (edited
 contracts, 70B) has not been run.
+
+### Test, harder evidence: both the preliminary and the final report (weather, 300 items)
+Run once on the frozen pipeline (`STEP=test_both FROZEN=v3c_nojson ./run_loops.sh`), with the oracle swaps.
+
+| method | strict | balanced | errors | YES on NO | abstain |
+|---|---|---|---|---|---|
+| B0 always NO | 83.3% | 50.0% | | | |
+| C1 direct | 90.0% | 0.940 | 30 | 30 | 0 |
+| C2 chain of thought | 92.0% | 0.944 | 24 | 12 | 11 |
+| **C4 spec + code** | **99.3%** | **0.988** | 2 | | 0 |
+| O1 gold spec | 99.3% | | 2 | | |
+| O2 gold value | 100% | | 0 | | |
+
+Paired: C4−C1 **+9.3 [3.3, 16.7]**, C4−C2 **+7.3 [3.0, 12.3]**, C2−C1 +2.0 [−3.3, 7.7] (not significant).
+
+- **C4.** Every spec is exact (100%); the value is right on 96%: on all 12 items where the two reports differ, the
+  extractor took the *preliminary* value (every quote is in the evidence, so the grounding checks cannot catch it). Only
+  2 of the 12 flip the verdict. O1 (gold spec) changes nothing; O2 (gold value) fixes both. Same as on dev.
+- **C1.** All 30 errors are YES on a NO market; 28 are NYC low temperature. The second report adds input (about
+  1,280 tokens per item instead of 619) and the bias grows.
+- **C2.** 11 abstentions: 8 ask for a value from The Weather Company (the source note in the system prompt did not
+  hold with two reports; it fixed this on one report), 3 object that the final report is dated the next day. Its 13
+  wrong verdicts all contain the true value somewhere in the reasoning (automatic check, not read by hand).
+
+**Inference.** The harder evidence separates the methods more than one report does (C4−C2 +7.3 here against +2.6),
+and the oracles confirm the dev attribution on held-out data: C4's only remaining failure is choosing which report
+settles the market, a value-finding problem; reading and applying the rule never fails. The fix belongs in the spec
+(name the settling release) and is plan item P2. Both test runs are now final; nothing was tuned on them.

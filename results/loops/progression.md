@@ -47,3 +47,8 @@
 | loop3        | ollama/llama3.1-8b-8k | report_both | dev     | O2_C4_gold_value |  84 |    1     |      1     |       1     |     1     | 0.833 |     0     |  550.774 |
 | loop3b       | ollama/llama3.1-8b-8k | report_both | dev     | O2_C4_gold_value |  84 |    1     |      1     |       1     |     1     | 0.833 |     0     |  560.167 |
 | loop3c       | ollama/llama3.1-8b-8k | report_both | dev     | O2_C4_gold_value |  84 |    1     |      1     |       1     |     1     | 0.833 |     0     |  560.167 |
+| test         | ollama/llama3.1-8b-8k | report_both | test    | C1_direct        | 300 |    0.9   |      0.9   |       0.9   |     0.94  | 0.833 |     0     | 1279.93  |
+| test         | ollama/llama3.1-8b-8k | report_both | test    | C2_cot           | 300 |    0.92  |      0.92  |       0.917 |     0.944 | 0.833 |     0.003 | 1430.02  |
+| test         | ollama/llama3.1-8b-8k | report_both | test    | C4_spec_code     | 300 |    0.993 |      0.993 |       0.993 |     0.988 | 0.833 |     0     | 1617.47  |
+| test         | ollama/llama3.1-8b-8k | report_both | test    | O1_C4_gold_spec  | 300 |    0.993 |      0.993 |       0.993 |     0.988 | 0.833 |     0     | 1055.78  |
+| test         | ollama/llama3.1-8b-8k | report_both | test    | O2_C4_gold_value | 300 |    1     |      1     |       1     |     1     | 0.833 |     0     |  560.073 |

@@ -56,9 +56,8 @@ const tC1 = ov(t, 'C1_direct'), tC2 = ov(t, 'C2_cot'), tC4 = ov(t, 'C4_spec_code
 const t41 = pair(t, 'C4_spec_code', 'C1_direct'), t42 = pair(t, 'C4_spec_code', 'C2_cot'), t21 = pair(t, 'C2_cot', 'C1_direct');
 const tBias = need(t.L3_direct_bias, 'test bias');
 const tSl = (k, v) => need(t.L3_slices[k].find(r => String(r[k]) === v), `test slice ${k} ${v}`);
-const b2or = need(b2d.L3_oracle, 'oracle'), b2bias = need(b2d.L3_direct_bias, 'two-report bias');
+const b2or = need(b2d.L3_oracle, 'oracle');
 const leak1 = 0, leak2 = 11, leak3b = 12; // counted in docs/lab_notebook.md (loop 3): quantities naming a bound
-const c1PrelimMatch = '1 of 8'; // docs/lab_notebook.md (loop 2): C1's two-report errors that match the preliminary value
 
 // test error anatomy, counted from the run records; C2's wrong comparisons were read by hand (notebook, test entry)
 const recs = m => fs.readFileSync(path.join(ROOT, 'runs', 'test', MODEL, 'report', `${m}.jsonl`), 'utf8')
@@ -87,16 +86,16 @@ const accCell = (src, m) => { if (!src) return '<td class="r">running</td>'; con
 const pairCell = (src, a, b) => { if (!src) return '<td class="r"></td>'; const p = src.pair(a, b); if (!p) return '<td class="r">–</td>';
   const txt = ci(p) + (p.n < src.n ? ` <span class="g">(${p.n})</span>` : ''); return `<td class="r">${sig(p) ? '<b>' + txt + '</b>' : txt}</td>`; };
 const T1 = [
-  ['ALLaM 2 7B (Groq)', 'draft', '1 report', 'dev', draftSrc(allam, b0dev)],
-  ['Qwen 3.8 27B (Groq)', 'draft', '1 report', 'dev', draftSrc(qwen, b0dev)],
-  ['gpt-oss 20B (Groq)', 'draft', '2 reports', 'dev weather', draftSrc(gpt, b0devW)],
-  ['Llama 3.1 8B (local)', 'draft (loop 0)', '1 report', 'dev', loopSrc(d0)],
+  ['ALLaM 2 7B', 'draft, Groq', '1 report', 'dev', draftSrc(allam, b0dev)],
+  ['Qwen 3.8 27B', 'draft, Groq', '1 report', 'dev', draftSrc(qwen, b0dev)],
+  ['gpt-oss 20B', 'draft, Groq', '2 reports', 'dev weather', draftSrc(gpt, b0devW)],
+  ['Llama 3.1 8B', 'draft (loop 0)', '1 report', 'dev', loopSrc(d0)],
   ['', 'frozen (v3c)', '1 report', 'dev', loopSrc(d3c)],
   ['', 'frozen (v3c)', '1 report', '<b>test, once</b>', loopSrc(t)],
   ['', 'frozen (v3c)', '2 reports', 'dev weather', loopSrc(b2d)],
-  ['', 'frozen (v3c)', '2 reports', '<b>test weather, once</b>', tb ? loopSrc(tb) : null],
+  ['', 'frozen (v3c)', '2 reports', '<b>test weather, once</b>', loopSrc(tb)],
 ];
-const t1html = T1.map(([mdl, pipe, ev, split, src], i) => `<tr${i === 3 ? ' class="top"' : ''}><td>${mdl}</td><td>${pipe}</td><td>${ev}</td><td>${split}</td>`
+const t1html = T1.map(([mdl, pipe, ev, split, src], i) => `<tr${i === 3 ? ' class="top"' : ''}><td class="nw">${mdl}</td><td class="nw">${pipe}</td><td class="nw">${ev}</td><td class="nw">${split}</td>`
   + `<td class="r">${src ? src.n : 300}</td><td class="r">${src ? num(src.b0) : ''}</td>${accCell(src, 'C1_direct')}${accCell(src, 'C2_cot')}${accCell(src, 'C4_spec_code')}`
   + `${pairCell(src, 'C4_spec_code', 'C1_direct')}${pairCell(src, 'C4_spec_code', 'C2_cot')}</tr>`).join('\n');
 
@@ -121,12 +120,13 @@ const loopRows = [
     `C4 ${pct(ov(d3c, 'C4_spec_code').acc)} on the <i>first</i> attempt (${pct(ov(d3c, 'C4_spec_code').acc_first)}), ${pct(ov(d3c, 'C4_spec_code').retried)} retried; the checks become insurance`],
 ];
 
-// ---- two reports on test (filled in when that run exists) ----
-const tbText = tb ? (() => {
-  const o = tb.L3_oracle || {}, bb = tb.L3_direct_bias || {};
-  return ` On the 300 test weather items: C4 ${pct(ov(tb, 'C4_spec_code').acc)}, C2 ${pct(ov(tb, 'C2_cot').acc)}, C1 ${pct(ov(tb, 'C1_direct').acc)}`
-    + (o.c4_wrong !== undefined ? `; of C4's ${o.c4_wrong} errors, the gold value (O2) fixes ${(o['fixed by gold value only (finding the value)'] || 0) + (o['fixed by either'] || 0)} and the gold spec (O1) ${(o['fixed by gold spec only (reading the rule)'] || 0) + (o['fixed by either'] || 0)}` : '') + '.';
-})() : '';
+// ---- two reports on test ----
+need(tb, 'the two-report test run (STEP=test_both)');
+const tbOr = need(tb.L3_oracle, 'test two-report oracle'), tbBias = need(tb.L3_direct_bias, 'test two-report bias');
+const tbPrelim = need(c4(tb).wrong_value_from['preliminary report'], 'test two-report preliminary values');
+const tbC1 = fs.readFileSync(path.join(ROOT, 'runs', 'test', MODEL, 'report_both', 'C1_direct.jsonl'), 'utf8').trim().split('\n').map(l => JSON.parse(l));
+const tbC1Nyc = tbC1.filter(r => r.series === NYC && !r.correct).length;
+const tbC2WeatherCo = 8; // docs/lab_notebook.md (test, two reports): C2 abstentions asking for a Weather Company value
 
 const FIG = fs.readFileSync(path.join(__dirname, 'm3_fig_loops.svg'), 'utf8').replace(/^[\s\S]*?(<svg)/, '$1');
 const stationDays = D.station_days - D.missing_reports;
@@ -145,6 +145,7 @@ th, td { border: 1px solid #999; padding: 1px 3.5px; vertical-align: top; }
 th { background: #e8e8e8; text-align: left; }
 tr.top td { border-top: 2px solid #555; }
 .r { text-align: right; white-space: nowrap; }
+.nw { white-space: nowrap; }
 .g { color: #555; }
 .cap { font-size: 8pt; margin: 0 0 5px; }
 figure { margin: 2px 0 0; break-inside: avoid; }
@@ -193,7 +194,6 @@ ${t1html}
 <ul>
 <li><b>JSON mode</b> turned 3 correct C1 answers into YES (${ci(vs(d1, 'loop1_nojson', 'C1_direct'))}), so we dropped it. <b>Prompt instructions across steps:</b> the loop-2 source note changed how the spec writer phrased the quantity and cost C4 ${sgn(ov(d2, 'C4_spec_code').acc - ov(d1n, 'C4_spec_code').acc)} points on dev; telling it to leave the threshold out did not work (${leak3b} of 162 still named it), only code did.</li>
 <li><b>C1's YES bias</b> is untouched: on test C1 is ${pct(nycAcc1)} on NYC low temperature. No loop targeted direct answers.</li>
-<li><b>Two reports</b> remain harder for every method; C4's errors there all take the <i>preliminary</i> report's value.</li>
 <li><b>From the first draft:</b> strict C4 on ALLaM 7B was below C1 (${pct(aC4.acc)} against ${pct(aC1.acc)}); ALLaM's direct answer was below B0 on weather (${pct(aSl('domain', 'weather').C1_direct)} against ${pct(b0devW)}); with two reports ALLaM looped near its 4,096-token context. We could not re-run the Groq models on the new pipeline (no Groq key where the loops ran).</li>
 <li><b>Ceiling.</b> With one clean report, C4 is at 100% on dev and test, so these items can no longer measure improvements to C4.</li>
 </ul>
@@ -201,7 +201,7 @@ ${t1html}
 <h2>7. Failure analysis and likely causes</h2>
 <p><b>Direct answers apply the rule wrongly, mostly toward YES</b> (Llama 8B, test). C1's ${tBias.C1_direct.errors} errors include ${tBias.C1_direct.yes_on_no} YES on a NO market, and ${nycWrong1} are on NYC low temperature (${pct(nycAcc1)} there, ${pct(restAcc1)} elsewhere). C1 scores ${pct(tSl('shape', 'between (2 bounds)').C1_direct)} on two-bound ranges against ${pct(tSl('shape', 'one-sided').C1_direct)} on one-sided rules, and in ${nMultiYes} of ${nRange} range events it says YES to more than one bucket, which cannot all be true. C2's reasoning shows the cause: all ${c2WrongVerdicts} of its wrong verdicts state the right value and then compare it wrongly ("49°F, which is less than 46°F"; "54°F … within the range of 59-60°F"); its other ${tBias.C2_cot.abstain_or_invalid} errors are abstentions after misreading the rule (3 economics items ask for the previous month's number). This matches ALLaM in the first draft (${aErr.all.yes_on_no} of its ${aErr.all.c1_errors} C1 errors were YES on NO), so the YES bias is not specific to one model. That comparison is the step C4 hands to Python; why NYC low in particular is still open.</p>
 <p><b>C4's value step</b> (Llama, dev, loops 2 and 3). After the source note C4 returned values that contradict their own quote (4.1 and 4.7 next to "…: 3.7"). Cause: the spec writer's quantity text, which the extractor sees, now named the threshold in ${leak2} of 162 specs, and the extractor copied it. On ALLaM (first draft) the strict C4 errors were format, not reasoning: ${aCut} ran out of tokens copying fixed-width report lines, ${aSlip} put both bounds in the threshold field, and only ${aVal} were wrong values (last year's value, the normal, another number); gpt-oss 20B's 3 wrong values were the record high.</p>
-<p><b>Two reports.</b> On dev weather C4's ${b2or.c4_wrong} errors take the preliminary report's value (O2 fixes them); C2 abstains ${b2bias.C2_cot.abstain_or_invalid} times (3 say the final value "is not available" when it is); C1's ${b2bias.C1_direct.errors} errors are the same YES bias (only ${c1PrelimMatch} matches the preliminary value).${tbText} Real revisions are rare: the reports differ on ${D.revisions.dev.differs} of ${D.revisions.dev.n} dev and ${D.revisions.test.differs} of ${D.revisions.test.n} test weather items and flip ${D.revisions.dev.flips} outcomes in each.</p>
+<p><b>Two reports</b> (test weather, ${ov(tb, 'C4_spec_code').n} items) separate the methods more than one report: C4 − C1 ${ci(pair(tb, 'C4_spec_code', 'C1_direct'))}, C4 − C2 ${ci(pair(tb, 'C4_spec_code', 'C2_cot'))}. Every C4 spec is exact, but on all ${tbPrelim} items where the reports differ the extractor took the <i>preliminary</i> value (its quote is in the evidence, so the checks cannot catch it); ${tbOr.c4_wrong} of them flip the verdict, and the gold value (O2) fixes ${tbOr['fixed by gold value only (finding the value)'] + tbOr['fixed by either']} while the gold spec (O1) fixes ${tbOr['fixed by gold spec only (reading the rule)']}, as on dev. C1's ${tbBias.C1_direct.errors} errors are all YES on a NO market (${tbC1Nyc} on NYC low); C2 abstains ${tbBias.C2_cot.abstain_or_invalid} times, ${tbC2WeatherCo} asking for The Weather Company's value although the source note fixed that on one report. Real revisions are rare: the reports differ on ${D.revisions.dev.differs} of ${D.revisions.dev.n} dev and ${D.revisions.test.differs} of ${D.revisions.test.n} test weather items.</p>
 
 <h2>8. Changes attempted and their effects</h2>
 <p><b>Before the loops</b> (first draft): one "threshold" field for one-sided specs (pilot C4 ${PILOT.C4_spec_code.correct} → ${PILOT.C4_v2_same_items.correct} of 12, all 8 errors were format); a forced YES or NO for B1 (it abstained on ${PILOT.B1_no_evidence.abstain} of 12); a 320-token output floor for ALLaM, which wrote text before its JSON; and a report-parser fix (dev items with a flipping distractor 15 → ${D.dev_dflip}). <b>The loops</b> (Llama 8B, dev; each loop changes one thing and is judged against the previous one):</p>
@@ -213,7 +213,7 @@ ${loopRows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r
 <h2>9. Remaining gaps relative to our success criteria</h2>
 <ul>
 <li><b>Main comparison</b> (it replaced Milestone 2's C4 − C2 on edited contracts): C4 − C1 and C4 − C2 by model and item type on test under strict scoring. Done for one model: on Llama 8B both gaps exclude 0. ALLaM 7B, Qwen 27B and gpt-oss 20B have not run on the frozen pipeline or on test, so the "by model" half is open.</li>
-<li><b>Ceiling.</b> With one official report C4 is at 100%, so harder evidence (real release text for finance and economics, two reports) is needed to separate C4 from C2.</li>
+<li><b>Ceiling.</b> With one official report C4 is at 100%. Two reports already separate C4 from C2 (${ci(pair(tb, 'C4_spec_code', 'C2_cot'))}), but only for weather; finance and economics need real release text.</li>
 <li><b>Fair compute.</b> No answer reached its cap (C2: at most ${c2MaxOut} of 400 output tokens; C4: 320 per call), but the caps are not equal, and the compute-matched C2-SC has not run.</li>
 <li><b>Locating errors.</b> Spec and value are checked against exact gold on every item; O1 and O2 ran only on weather with two reports; C3 and B2 have not run; evidence citations of C1 and C2 are not scored. <b>Uncertainty (H3)</b> is not implemented. <b>Scale:</b> the largest model on the frozen pipeline is 8B (planned: 70B); no KalshiBench comparison, since we dropped web search evidence.</li>
 </ul>
