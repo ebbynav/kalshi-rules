@@ -244,11 +244,22 @@ Paired: C4−C1 **+9.3 [3.3, 16.7]**, C4−C2 **+7.3 [3.0, 12.3]**, C2−C1 +2.0
   2 of the 12 flip the verdict. O1 (gold spec) changes nothing; O2 (gold value) fixes both. Same as on dev.
 - **C1.** All 30 errors are YES on a NO market; 28 are NYC low temperature. The second report adds input (about
   1,280 tokens per item instead of 619) and the bias grows.
-- **C2.** 11 abstentions: 8 ask for a value from The Weather Company (the source note in the system prompt did not
-  hold with two reports; it fixed this on one report), 3 object that the final report is dated the next day. Its 13
-  wrong verdicts all contain the true value somewhere in the reasoning (automatic check, not read by hand).
+- **C2.** 11 abstentions, all read by hand: 6 say the final value "is not available" (they take the final report for
+  a preliminary one), 3 object that the final report is dated the next day, and 2 say the evidence is from the NWS,
+  not The Weather Company. (A first keyword count said 8 were about The Weather Company; reading them showed it was
+  wrong, so only the hand count is reported.) Its 13 wrong verdicts all contain the true value somewhere in the
+  reasoning (automatic check, not read by hand).
 
 **Inference.** The harder evidence separates the methods more than one report does (C4−C2 +7.3 here against +2.6),
 and the oracles confirm the dev attribution on held-out data: C4's only remaining failure is choosing which report
 settles the market, a value-finding problem; reading and applying the rule never fails. The fix belongs in the spec
 (name the settling release) and is plan item P2. Both test runs are now final; nothing was tuned on them.
+
+## Merge with the team's updated draft (main, Nov 19)
+Pranjal's commit on `main` (strict-first draft report, Groq runs, cache, Parquet data, pinned versions, hand labels
+and a C4 audit) was merged into `m3-loops`. Checks after the merge: the Parquet study data equal the pickles our runs
+used (666 items, every column); his tables rebuild identically on the merged code except Qwen C2 117 → 118 items
+(his committed run file has 118; his draft PDF was rebuilt to match); our 15 tests, the selftest and the loop
+evaluations reproduce exactly under the pinned versions. The final report (`docs/Milestone3_Report.pdf`) is his
+updated draft plus the loops and the frozen test runs. Reading the 11 two-report C2 abstentions by hand corrected a
+keyword count (see the test entry).
