@@ -1,10 +1,11 @@
-import re
+import os, re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data" / "raw"
 PROC = ROOT / "data" / "processed"
-RUNS = ROOT / "runs"
+RUNS = Path(os.environ.get("KR_RUNS", ROOT / "runs"))  # tests point this at a temp dir
+RESULTS = ROOT / "results"
 
 KALSHI = "https://api.elections.kalshi.com/trade-api/v2"
 IEM_AFOS = "https://mesonet.agron.iastate.edu/cgi-bin/afos/retrieve.py"
@@ -27,8 +28,22 @@ def domain_of(series):
     return "fin"
 
 DEFAULT_MODEL = "qwen/qwen3.8-27b"
+LOCAL_MODEL = "ollama/llama3.1-8b-8k"  # Llama 3.1 8B served by Ollama with an 8k context (ollama/Modelfile)
 REASONING = {"qwen/qwen3.8-27b": "none", "openai/gpt-oss-20b": "low", "openai/gpt-oss-120b": "low"}
-MIN_COMPLETION = {"openai/gpt-oss-20b": 1024, "openai/gpt-oss-120b": 1024, "allam-2-7b": 320}  # never let the cap cut an answer
+# never let the output cap cut an answer: small models write text before their JSON
+MIN_COMPLETION = {"openai/gpt-oss-20b": 1024, "openai/gpt-oss-120b": 1024, "allam-2-7b": 320, LOCAL_MODEL: 320}
+
+# Pipeline versions, one per evaluation loop. Every version stays runnable, so old loops can be re-run.
+#   quote:     "verbatim" = the extractor copies the whole source line; "short" = at most 10 words
+#   json_mode: calls whose whole answer is JSON (C1, B1, B2, spec, fact) ask the server for a JSON object
+#   retry:     one schema-checked retry for every method's JSON answer
+#   hint:      a shared system-prompt sentence about reference values in the evidence (all methods get it)
+PIPELINES = {
+    "v0": {"quote": "verbatim", "json_mode": False, "retry": False, "hint": False},
+    "v1": {"quote": "short", "json_mode": True, "retry": True, "hint": False},
+    "v1_nojson": {"quote": "short", "json_mode": False, "retry": True, "hint": False},
+    "v1_hint": {"quote": "short", "json_mode": True, "retry": True, "hint": True},
+}
 
 def slug(model):
     return re.sub(r"[^A-Za-z0-9_.-]", "_", model)

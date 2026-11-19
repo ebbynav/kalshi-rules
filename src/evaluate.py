@@ -19,11 +19,20 @@ def add_tolerant(df, model=None, evidence=None):
     and a value lost to cut-off extractor JSON is read from the cached text (replay.py).
     The gap correct_tol - correct is the share of errors that are only format slips."""
     vt, vals = [], []
-    for i, m, v, raw, sp, pv in zip(df.item_id, df.method, df.verdict, df.raw, df.get("spec", [None] * len(df)), df.get("pred_value", [None] * len(df))):
+    n = len(df)
+    for i, m, v, raw, sp, pv, fr in zip(df.item_id, df.method, df.verdict, df.raw, df.get("spec", [None] * n),
+                                        df.get("pred_value", [None] * n), df.get("fact_raw", [None] * n)):
         pv = None if pv is None or pd.isna(pv) else float(pv)
-        if m in SPEC_METHODS and pv is None and model and m != "O2_C4_gold_value":
-            from replay import tolerant_value  # cut-off extractor JSON: read the value it already wrote
-            pv = tolerant_value(model, i, m, evidence)
+        if m in SPEC_METHODS and pv is None and m != "O2_C4_gold_value":
+            # cut-off extractor JSON: read the value it already wrote, from the saved text (or, for records
+            # written before fact_raw was saved, by replaying the cache)
+            if isinstance(fr, str) and fr:
+                from replay import VALUE_RE
+                hit = VALUE_RE.findall(fr)
+                pv = float(hit[-1]) if hit else None
+            elif model:
+                from replay import tolerant_value
+                pv = tolerant_value(model, i, m, evidence)
         vals.append(pv)
         if m in SPEC_METHODS:
             vt.append(evaluate_spec(normalize_spec(sp), pv))
@@ -42,10 +51,13 @@ def tolerant_view(df):
     d["verdict"], d["correct"] = d.verdict_tol, d.correct_tol
     return d
 
-def load(model_dir, evidence, derived=True):
+def load(model_dir, evidence, derived=True, tag=None):
+    """All method outputs of one model and evidence kind; tag = the loop (runs/<tag>/...), None = the untagged
+    layout of the first draft."""
     rows = []
-    for p in sorted((RUNS / slug(model_dir) / evidence).glob("*.jsonl")):
-        rows += [json.loads(l) for l in p.open()]
+    base = RUNS / tag if tag else RUNS
+    for p in sorted((base / slug(model_dir) / evidence).glob("*.jsonl")):
+        rows += [json.loads(l) for l in p.open() if l.strip()]
     df = pd.DataFrame(rows)
     return add_tolerant(df, model_dir, evidence) if derived and len(df) else df
 

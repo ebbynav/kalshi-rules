@@ -7,3 +7,5 @@ __pycache__/
 .DS_Store
 runs/*.log
 docs/node_modules/
+.venv/
+runs/cache/
