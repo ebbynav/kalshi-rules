@@ -56,6 +56,20 @@ Per-item outputs go to `runs/<model>/<evidence>/<method>.jsonl`. Tables and figu
 a cluster-robust "when" regression, stage error budget, and a router learned on dev and scored on test).
 `python3 run.py --fake ...` tests the plumbing without an API key.
 
+## Evaluation loops (Milestone 3)
+```bash
+uv venv --python 3.13 && uv pip install -r requirements.txt pytest
+brew install ollama && brew services start ollama && ollama pull llama3.1:8b
+ollama create llama3.1-8b-8k -f ollama/Modelfile          # Llama 3.1 8B with an 8k context
+.venv/bin/python -m pytest -q tests                        # no model calls
+STEP=loop0 ./run_loops.sh    # then loop1, loop2, loop3, loop3b (dev), and STEP=test FROZEN=<pipeline> once
+```
+Each loop is one pipeline version in `config.PIPELINES` (`v0` is the draft's prompts, byte for byte). Outputs go to
+`runs/<loop>/<model>/<evidence>/<method>.jsonl`; `src/loop_eval.py` writes the three-level evaluation (components,
+end-to-end with paired differences against earlier loops, behaviour) to `results/loops/<loop>/<model>/<evidence>_<split>/`
+and `results/loops/progression.md`. What each loop changed, why, and what happened is in `docs/lab_notebook.md`.
+`MODELS="ollama/llama3.1-8b-8k allam-2-7b"` adds a Groq model (needs `GROQ_API_KEY` in `.env`).
+
 ## Rebuild the data from scratch
 ```bash
 cd src

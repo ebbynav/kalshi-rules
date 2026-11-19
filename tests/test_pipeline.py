@@ -75,6 +75,52 @@ def test_ask_retry_only_when_pipeline_says_so():
     rs, d, first = ask(llm, "q", 60, check=check_verdict(), json_out=True)
     assert len(rs) == 2 and verdict_of(d) == "INVALID"
 
+def test_quote_check_sends_back_a_value_that_is_not_in_its_quote():
+    assert methods.quote_numbers("MINIMUM         58    137 PM") == [58.0, 137.0]
+    assert methods.quote_numbers("between 53-54 degrees") == [53.0, 54.0]
+    assert methods.quote_numbers("closed at $6,512.30.") == [6512.3]
+    bad = {"value": 4.1, "quote": "Official reading for this contract's measured quantity: 3.7."}
+    methods.set_pipeline("v2_nojson")
+    assert check_fact(bad) is None  # loop 2 has no quote check
+    methods.set_pipeline("v3_nojson")
+    assert check_fact(bad) is not None
+    assert check_fact({"value": None, "quote": "reading: 3.7"}) is not None
+    assert check_fact({"value": 3.7, "quote": "reading: 3.7%"}) is None
+    assert check_fact({"value": None, "quote": ""}) is None
+    llm = Scripted(json.dumps(bad), '{"value": 3.7, "quote": "measured quantity: 3.7"}')
+    r, fact, first = methods.extract_fact(llm, {"quantity": "CPI", "unit": "%"}, "measured quantity: 3.7")
+    assert len(r) == 2 and fact["value"] == 3.7 and first["value"] == 4.1
+    assert "not a number in your" in llm.seen[1][0][3]["content"]
+
+def test_loop3b_quote_must_be_in_the_evidence_and_the_quantity_is_bare():
+    ev = "Official reading for this contract's measured quantity: 3.7."
+    made_up = {"value": 4.2, "quote": "4.2"}
+    methods.set_pipeline("v3_nojson")
+    assert check_fact(made_up, ev) is None  # loop 3 only checks the value against the quote
+    assert "not the condition" not in methods.spec_prompt()
+    methods.set_pipeline("v3b_nojson")
+    assert "not in the evidence" in check_fact(made_up, ev)
+    assert check_fact({"value": 3.7, "quote": "measured quantity: 3.7"}, ev) is None
+    assert check_fact({"value": None, "quote": ""}, ev) is None
+    assert "not the condition or the threshold" in methods.spec_prompt()
+    llm = Scripted('{"quantity": "CPI", "unit": "%", "comparator": ">", "threshold": 4.2}')
+    methods.write_spec(llm, {"title": "t", "yes_sub_title": "y", "rules_primary": "r", "rules_secondary": ""})
+    assert "not the condition or the threshold" in llm.seen[0][0][1]["content"]
+
+def test_loop3c_masks_the_bounds_in_the_quantity_the_extractor_sees():
+    spec = {"quantity": "the CPI increases by more than 4.0% in the twelve months ending September 2026",
+            "unit": "%", "comparator": ">", "threshold": 4}
+    assert methods.mask_bounds(spec["quantity"], spec) == \
+        "the CPI increases by more than X% in the twelve months ending September 2026"
+    rng = {"quantity": "S&P 500 close between 7,675 and 7,699.99 on Oct 15", "comparator": "between",
+           "low": 7675, "high": 7699.99, "threshold": None}
+    assert methods.mask_bounds(rng["quantity"], rng) == "S&P 500 close between X and X on Oct 15"
+    for p, masked in (("v3b_nojson", False), ("v3c_nojson", True)):
+        methods.set_pipeline(p)
+        llm = Scripted('{"value": 3.7, "quote": "reading: 3.7"}')
+        methods.extract_fact(llm, spec, "reading: 3.7")
+        assert ("more than X%" in llm.seen[0][0][1]["content"]) is masked
+
 def test_free_text_calls_never_use_json_mode():
     methods.set_pipeline("v1")
     llm = Scripted('reasoning...\n{"verdict": "YES", "confidence": 1}')

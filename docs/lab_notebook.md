@@ -88,3 +88,101 @@ is as insurance for weaker models (ALLaM 7B's 64 format errors in the draft); we
 
 **Decision.** Keep the short quote and the retry, drop JSON mode (pipeline `v1_nojson`). Loop 2 adds the source
 note on top of it (`v2_nojson`).
+
+## Loop 2: the evidence-source note, then a harder evidence kind with oracle swaps — Llama 3.1 8B, dev
+**Why.** In loops 0–1, 6 of C2's 7 abstentions said the report "does not mention The Weather Company", the
+publisher the weather rules name (our evidence is the NWS report, which matches Kalshi's value on 366/367
+station-days). **Change** (shared system prompt, so every method gets it; pipeline `v2_nojson`): "The evidence given
+is the official record of the measurement the rules describe; treat it as the settlement source, even if the rules
+name the publisher differently."
+
+**L2 end-to-end, standard evidence (162 items, B0 = 70.4%)**
+
+| method | loop 1 (v1_nojson) | loop 2 (v2_nojson) | change, paired [95% CI] | fixed / broken |
+|---|---|---|---|---|
+| C1 direct | 95.7% | 96.3% | +0.6 [−1.3, 2.6] | 3 / 2 |
+| C2 chain of thought | 94.4% | **98.8%** | **+4.3 [0.6, 9.3]** | 8 / 1 |
+| C4 spec + code | 100.0% | **98.1%** | −1.9 [−5.4, 0.0] | 0 / 3 |
+
+- C2's abstentions go from 7 to 0; its 2 remaining errors are an exact boundary (Denver, 58 under "58–59") and one
+  S&P 500 range.
+- C1's 6 errors are still all YES on a NO market (4 NYC low).
+- C4's 3 new errors are all one CPI event (year-over-year, September): the extractor returned 4.1 and 4.7 (each
+  0.1 above the market's threshold) while quoting "…measured quantity: 3.7", and null once. A prompt sentence about
+  the *source* changed the *value* step. Loop 3 looks at why.
+
+**L2/L3 on both reports (preliminary + final; 84 weather items, B0 = 83.3%)**
+
+| method | accuracy | errors |
+|---|---|---|
+| C1 direct | 90.5% | 8, all YES on NO, all NYC low |
+| C2 chain of thought | 89.3% | 5 YES on NO (NYC low) + 4 ABSTAIN |
+| C4 spec + code | **97.6%** | 2 |
+| O1 = C4 with the gold spec | 97.6% | same 2 |
+| O2 = C4 with the gold value | 100.0% | 0 |
+
+- C4−C1 **+7.1** [0.0, 19.0]; C4−C2 **+8.3** [2.4, 14.3]. Against the single report on the same 84 items, the
+  second report costs C1 3.5 points, C2 9.5 and C4 2.4.
+- **Attribution (oracle swaps):** the gold spec fixes none of C4's errors and the gold value fixes both, so with two
+  reports all remaining C4 errors come from *finding the value*. C4's spec matches the gold spec on 84/84.
+- **Where the wrong values come from:** 6 of 84 values are wrong, all the *preliminary* report's minimum for one NYC
+  day (58 instead of the final 54); 2 of them flip the verdict. (Our classifier first called these "last year's
+  value": last year's minimum was also 58. It now checks the preliminary report first when both are given.)
+- C1/C2's NYC-low errors are *not* the preliminary value (only 1 of 8 matches what 58 would give): they are the same
+  YES bias as on one report, on more markets.
+- C2's 4 abstentions: 3 say "the final value is not available" (they read the final report as preliminary), 1 says
+  the final report is dated the next day.
+
+**Inference.** The source note does what it was meant to do for chain of thought (no more source abstentions), but a
+small model's other steps are sensitive to an unrelated sentence: the C4 losses show the pipeline needs a check on
+the extracted value, not just on its format. On the harder evidence, executing the spec is clearly more robust than
+free-text answers, and the oracles say the next thing to fix is choosing the right report, not reading the rule.
+
+**Decision.** Keep the source note (C2's gain is significant and C1 is unchanged). Loop 3 targets C4's value step.
+
+## Loop 3: ground the value step (3a → 3b → 3c) — Llama 3.1 8B, dev
+**Why.** Loop 2's three C4 losses were values that contradict their own quote (4.1 and 4.7 next to "…: 3.7").
+Loop 1's short quote makes that checkable. Each sub-step changes one thing, and each was prompted by the L1 numbers
+of the one before.
+
+| step | change | C4 strict | first attempt | retried | values right | quote in evidence |
+|---|---|---|---|---|---|---|
+| loop 2 | (source note) | 98.1% | 96.9% | 1.2% | 96.3% | 98.1% |
+| **3a** `v3_nojson` | the value must be a number in its own quote, else one retry | 99.4% | 96.9% | 3.1% | 97.5% | 98.1% |
+| **3b** `v3b_nojson` | + the quote must be in the evidence; the spec prompt asks for the quantity "without the condition or the threshold" | 100.0% | 99.4% | 0.6% | 100% | 100% |
+| **3c** `v3c_nojson` | + code replaces the spec's bounds in the quantity with X before the extractor sees it | **100.0%** | **100.0%** | **0%** | 100% | 100% |
+
+C1 (96.3%) and C2 (98.8%) do not change in loop 3 (their prompts are untouched; their answers come from the cache).
+On both reports nothing changes either (97.6%, the same 2 preliminary-report errors): weather quantities never
+contain a bound.
+
+**What each step showed**
+- **3a** fixed 2 of the 3 CPI items (paired vs. loop 2: +1.2 [0.0, 3.6], 2 fixed, 0 broken). The third retry answered
+  null with a quote showing 3.7, which also fails the check, so the first (wrong) answer was kept. The check also
+  exposed 3 items that were right by luck: the extractor returned the threshold itself (4.2, 4.4, 4.8) with a
+  "quote" of just that number, which is not in the evidence.
+- **Root cause.** The spec writer's `quantity` text is passed to the extractor. After the source note, 11 of 162
+  quantities included the YES condition ("the CPI increases by more than 4.0%"; 0 of 162 in loop 1), and the
+  extractor anchored on the threshold. The spec itself was still right, so spec accuracy could not show this; only
+  the value and quote components did.
+- **3b** reached 100%, but for the wrong reason: the instruction did **not** remove the leak (12 of 162 quantities
+  still named a bound). The new prompt reworded 34 specs, the extractor happened to cope, and the 3a check repaired
+  the one null.
+- **3c** removes the leak in code. The extractor is right on the first attempt for all 162 items, and the checks
+  never fire: they are now insurance, not the fix.
+
+**Inference.** For a small model, every free-text field passed from one step to the next is a channel for the label
+condition to leak into a step that should be blind to it. An instruction to leave it out is not reliable; enforcing
+it in code is. That is the project's own claim (execute the rules instead of trusting text), applied to the pipeline
+itself. The grounding checks (value in quote, quote in evidence) are cheap: no prompt changes, and a new call only
+when an answer fails.
+
+**Decision: freeze `v3c_nojson`** (prompt hash `58c7e9fe1a30`), commit, and run the test split once (504 items:
+300 weather, 114 econ, 90 fin; B0 = 73.4%) with B1, C1, C2 and C4 on the standard evidence.
+
+**Known gaps carried to the final two weeks.**
+- C1's YES bias on NYC low temperature is untouched: no loop targeted direct answers.
+- With two reports, the remaining C4 errors come from choosing the preliminary report.
+- ALLaM 7B (the weak model in the draft) could not be re-run: there is no Groq key on this machine.
+- Dev is now at the ceiling for C4, so further dev changes cannot be measured. Only test (and harder evidence) can
+  separate the methods.

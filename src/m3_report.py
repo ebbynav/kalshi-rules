@@ -30,13 +30,18 @@ def prelim_value(item):
     except (TypeError, ValueError):
         return None
 
-def value_source(item_id, pred):
-    """Name the report number that a wrong extracted value matches (record, normal, ...)."""
+def value_source(item_id, pred, evidence=None):
+    """Name the report number that a wrong extracted value matches (record, normal, ...). With both reports in
+    the evidence, the preliminary report's value is checked first (it can equal another column by chance)."""
     if pred is None or pd.isna(pred):
         return "no value"
     it = ITEMS.loc[item_id].to_dict(); it["item_id"] = item_id
     if it["domain"] != "weather":
         return "other"
+    if evidence == "report_both":
+        pv = prelim_value(it)
+        if pv is not None and abs(pv - float(pred)) < 1e-6:
+            return "preliminary report"
     nums = cli_numbers(it)
     want = "maximum" if it["measure"] == "maximum" else "minimum"
     other = "minimum" if want == "maximum" else "maximum"

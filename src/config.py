@@ -46,6 +46,18 @@ PIPELINES = {
     # loop 2 candidates: the shared system prompt says the evidence is the settlement source (all methods get it)
     "v2": {"quote": "short", "json_mode": True, "retry": True, "hint": False, "source_note": True},
     "v2_nojson": {"quote": "short", "json_mode": False, "retry": True, "hint": False, "source_note": True},
+    # loop 3: the extracted value must be a number in its own quote, else the extractor gets the one retry
+    # (no prompt changes: only answers that fail the check make a new call)
+    "v3_nojson": {"quote": "short", "json_mode": False, "retry": True, "hint": False, "source_note": True,
+                  "quote_check": True},
+    # loop 3b: the quote must also be in the evidence, and the spec's quantity (shown to the extractor) must not
+    # carry the YES condition
+    "v3b_nojson": {"quote": "short", "json_mode": False, "retry": True, "hint": False, "source_note": True,
+                   "quote_check": "evidence", "bare_quantity": True},
+    # loop 3c: the instruction did not stop the leak (12/162 quantities still named a bound), so code masks the
+    # spec's bounds in the quantity before the extractor sees it
+    "v3c_nojson": {"quote": "short", "json_mode": False, "retry": True, "hint": False, "source_note": True,
+                   "quote_check": "evidence", "bare_quantity": True, "mask_bounds": True},
 }
 
 def slug(model):

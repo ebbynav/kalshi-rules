@@ -19,7 +19,7 @@ class FakeLLM:
         elif u.startswith("Read only the contract rules"):
             t = json.dumps(gold_spec(self.item))
         elif u.startswith("From the evidence"):
-            t = json.dumps({"value": self.item["value"], "quote": "fake"})
+            t = json.dumps({"value": self.item["value"], "quote": f"reading {self.item['value']}"})
         else:
             t = json.dumps({"verdict": self.item["result"].upper(), "confidence": 0.5})
         return {"text": t, "finish": "stop", "in_tok": len(u) // 4, "out_tok": 20, "latency": 0.0, "cached": False}

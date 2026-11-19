@@ -8,6 +8,7 @@ L3 behaviour: accuracy by item type (with B0 per slice), the direct answer's YES
    wrong value came from, and the oracle swaps (O1 gold spec, O2 gold value) on the items C4 gets wrong.
 
   python3 loop_eval.py --tag loop0 --models ollama/llama3.1-8b-8k,allam-2-7b [--evidence report] [--split dev]
+  python3 loop_eval.py --tag loop2 --models ... --baseline loop0,loop1_nojson   # also each method vs. earlier loops
   python3 loop_eval.py --progress        # results/loops/progression.md across all loops
 """
 import argparse, json, os, warnings
@@ -104,7 +105,7 @@ def components(df):
             if q is not None and q.notna().any():
                 o["quote_found"] = r3(q.dropna().astype(float).mean())
             wrong = g[~ok & pvt.notna() & ((pvt - g.value.astype(float)).abs() >= 1e-6)]
-            o["wrong_value_from"] = pd.Series([value_source(i, p) for i, p in zip(wrong.item_id, wrong.pred_value_tol)]
+            o["wrong_value_from"] = pd.Series([value_source(i, p, e) for i, p, e in zip(wrong.item_id, wrong.pred_value_tol, wrong.evidence)]
                                               ).value_counts().to_dict() if len(wrong) else {}
         if "finish" in g:
             o["cut_off"] = r3(np.mean([("length" in (f or [])) for f in g.finish]))
@@ -154,7 +155,7 @@ def c4_causes(df):
         elif pvt is None or pd.isna(pvt):
             causes.append("value missing")
         else:
-            causes.append(f"value from {value_source(r.item_id, pvt)}")
+            causes.append(f"value from {value_source(r.item_id, pvt, r.evidence)}")
     return pd.Series(causes).value_counts().to_dict() if causes else {}
 
 def direct_bias(df):
@@ -192,7 +193,25 @@ def md_table(rows, cols=None):
     df = pd.DataFrame(rows)
     return (df[cols] if cols else df).to_markdown(index=False)
 
-def evaluate(tag, model, evidence, split):
+def vs_baselines(df, model, evidence, split, baselines):
+    """Each method of this loop against the same method in earlier loops, paired on items (bootstrap over
+    events). fixed = wrong in the baseline and right now; broken = the reverse."""
+    rows = []
+    for bt in baselines:
+        bd = load(model, evidence, tag=bt)
+        if bd.empty:
+            continue
+        bd = bd[bd.split == split]
+        for m in [x for x in ORDER if x in set(df.method) and x in set(bd.method)]:
+            a, b = df[df.method == m].assign(method="new"), bd[bd.method == m].assign(method="old")
+            d, lo, hi, n = paired_diff(pd.concat([a, b]), "new", "old")
+            ai, bi = a.set_index("item_id").correct.astype(bool), b.set_index("item_id").correct.astype(bool)
+            c = ai.index.intersection(bi.index)
+            rows.append({"baseline": bt, "method": m, "n": n, "diff": r3(d), "ci_low": r3(lo), "ci_high": r3(hi),
+                         "fixed": int((ai[c] & ~bi[c]).sum()), "broken": int((~ai[c] & bi[c]).sum())})
+    return rows
+
+def evaluate(tag, model, evidence, split, baselines=()):
     df = load(model, evidence, tag=tag)
     if df.empty:
         return None
@@ -200,7 +219,8 @@ def evaluate(tag, model, evidence, split):
     if df.empty:
         return None
     return {"tag": tag, "model": model, "evidence": evidence, "split": split,
-            "L2_overall": overall(df), "L2_pairs": pairs(df), "L1_components": components(df),
+            "L2_overall": overall(df), "L2_pairs": pairs(df), "L2_vs_baseline": vs_baselines(df, model, evidence, split, baselines),
+            "L1_components": components(df),
             "L3_slices": slices(df), "L3_direct_bias": direct_bias(df), "L3_c4_causes": c4_causes(df),
             "L3_oracle": oracle_attribution(df)}
 
@@ -211,6 +231,8 @@ def write(s):
     parts = [f"# {s['model']} | loop {s['tag']} | evidence {s['evidence']} | {s['split']}",
              "\n## L2 end-to-end\n", md_table(s["L2_overall"]),
              "\n\nPaired differences (95% CI, bootstrap over events)\n", md_table(s["L2_pairs"]),
+             "\n\nAgainst earlier loops (this loop minus the baseline, same method; fixed = wrong before and right now)\n",
+             md_table(s.get("L2_vs_baseline")),
              "\n\n## L1 components (spec and value steps)\n"]
     for m, o in s["L1_components"].items():
         parts.append(f"- **{m}**: " + ", ".join(f"{k} {v}" for k, v in o.items()))
@@ -245,12 +267,13 @@ def main():
     ap.add_argument("--models", default="")
     ap.add_argument("--evidence", default="report")
     ap.add_argument("--split", default="dev")
+    ap.add_argument("--baseline", default="", help="earlier tags to compare each method against, comma separated")
     ap.add_argument("--progress", action="store_true")
     a = ap.parse_args()
     if a.progress:
         return progression()
     for model in [m for m in a.models.split(",") if m]:
-        s = evaluate(a.tag, model, a.evidence, a.split)
+        s = evaluate(a.tag, model, a.evidence, a.split, [b for b in a.baseline.split(",") if b])
         if s is None:
             print(f"no runs for {model} in loop {a.tag} ({a.evidence}, {a.split})")
             continue

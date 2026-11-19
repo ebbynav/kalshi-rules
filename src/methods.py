@@ -82,11 +82,24 @@ def check_spec(d):
         return f'for "{c}", "threshold" must be a number'
     return None
 
-def check_fact(d):
+def quote_numbers(quote):
+    """The numbers written in a quote ("53-54" is two numbers, not 53 and -54)."""
+    nums = [to_num(x) for x in re.findall(r"(?<![\d.])-?\d[\d,]*(?:\.\d+)?", str(quote or ""))]
+    return [n for n in nums if n is not None]
+
+def check_fact(d, ev=None):
     if not isinstance(d, dict) or "value" not in d:
         return 'no JSON object with a "value" field'
     if d["value"] is not None and to_num(d["value"]) is None:
         return '"value" must be a number or null'
+    if PIPE.get("quote_check") == "evidence" and ev is not None and quote_found(d.get("quote"), ev) is False:
+        return 'your "quote" is not in the evidence; copy it word for word from the evidence'
+    if PIPE.get("quote_check"):  # the value has to be one of the numbers in the extractor's own quote
+        v, nums = to_num(d["value"]), quote_numbers(d.get("quote"))
+        if v is None and nums:
+            return 'your "quote" shows a number but "value" is null; give the number from the quote'
+        if v is not None and not any(abs(v - n) < 1e-9 for n in nums):
+            return f'"value" {d["value"]} is not a number in your "quote"; copy the value from the quote'
     return None
 
 # ---- one model call, with the pipeline's JSON mode and one schema-checked retry ----
@@ -172,12 +185,18 @@ Decide the contract. Reason in at most 80 words, then, on the last line, {vj}"""
 
 def prompt_sha():
     """Hash of every prompt and switch of the active pipeline. run.py refuses to mix versions in one file."""
-    parts = [sorted(PIPE.items()), system(), VERDICT_JSON, NO_EVIDENCE, COT_TAIL, SPEC_PROMPT, FACT_PROMPT,
+    parts = [sorted(PIPE.items()), system(), VERDICT_JSON, NO_EVIDENCE, COT_TAIL, spec_prompt(), FACT_PROMPT,
              QUOTE_RULES[PIPE["quote"]], APPLY_PROMPT]
     return hashlib.sha256(json.dumps(parts, default=str).encode()).hexdigest()[:12]
 
+# loop 3b: the spec's "quantity" is shown to the extractor, so it must not carry the YES condition
+BARE_QUANTITY = ("(include place and date)", "(include place and date, but not the condition or the threshold)")
+
+def spec_prompt():
+    return SPEC_PROMPT.replace(*BARE_QUANTITY) if PIPE.get("bare_quantity") else SPEC_PROMPT
+
 def write_spec(llm, it, temperature=0.0, sample=0):
-    return ask(llm, SPEC_PROMPT.format(contract=contract(it)), 200, temperature, sample, check=check_spec, json_out=True)
+    return ask(llm, spec_prompt().format(contract=contract(it)), 200, temperature, sample, check=check_spec, json_out=True)
 
 def gold_spec(it):
     c = COMPARATORS.get(it["strike_type"])
@@ -189,12 +208,23 @@ def gold_spec(it):
         q, u = it["title"], ""
     return {"quantity": q, "unit": u, "comparator": c, "threshold": t, "low": lo, "high": hi}
 
+def mask_bounds(q, spec):
+    """Loop 3c: replace the spec's own bounds in the quantity text with X, so the extractor never sees the
+    threshold it is meant to be blind to ("CPI rises more than 4.0%" -> "CPI rises more than X%")."""
+    bounds = [b for b in (to_num(spec.get(k)) for k in ("threshold", "low", "high")) if b is not None]
+    if not q or not bounds:
+        return q
+    hit = lambda m: "X" if any(abs((to_num(m.group()) or 1e18) - b) < 1e-9 for b in bounds) else m.group()
+    return re.sub(r"(?<![\d.])\d[\d,]*(?:\.\d+)?", hit, q)
+
 def extract_fact(llm, spec, ev):
     q = spec.get("quantity") if isinstance(spec, dict) else None
+    if PIPE.get("mask_bounds") and isinstance(spec, dict):
+        q = mask_bounds(q, spec)
     unit = spec.get("unit", "") if isinstance(spec, dict) else ""
     user = FACT_PROMPT.format(quantity=q or "the quantity named in the contract", unit=unit,
                               quote_rule=QUOTE_RULES[PIPE["quote"]], evidence=ev)
-    return ask(llm, user, 150, check=check_fact, json_out=True)
+    return ask(llm, user, 150, check=lambda d: check_fact(d, ev), json_out=True)
 
 def evaluate_spec(spec, value):
     if not isinstance(spec, dict) or value is None:
