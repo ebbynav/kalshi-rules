@@ -24,8 +24,12 @@ COT_TAIL = "Reason step by step in at most 150 words. Then, on the last line, "
 COMPARATORS = {"greater": ">", "greater_or_equal": ">=", "less": "<", "less_or_equal": "<=", "between": "between"}
 SYMBOLS = (">", ">=", "<", "<=", "between")
 
+SOURCE_NOTE = (" The evidence given is the official record of the measurement the rules describe; treat it as the "
+               "settlement source, even if the rules name the publisher differently.")
+
 def system():
-    return SYSTEM + (HINT if PIPE["hint"] else "")
+    # source_note is only set in pipelines from loop 2 on, so earlier versions keep their exact prompts and hashes
+    return SYSTEM + (HINT if PIPE["hint"] else "") + (SOURCE_NOTE if PIPE.get("source_note") else "")
 
 def contract(it, rules=True):
     s = f"Market title: {it['title']}\n"

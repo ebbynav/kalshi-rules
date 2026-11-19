@@ -43,6 +43,9 @@ PIPELINES = {
     "v1": {"quote": "short", "json_mode": True, "retry": True, "hint": False},
     "v1_nojson": {"quote": "short", "json_mode": False, "retry": True, "hint": False},
     "v1_hint": {"quote": "short", "json_mode": True, "retry": True, "hint": True},
+    # loop 2 candidates: the shared system prompt says the evidence is the settlement source (all methods get it)
+    "v2": {"quote": "short", "json_mode": True, "retry": True, "hint": False, "source_note": True},
+    "v2_nojson": {"quote": "short", "json_mode": False, "retry": True, "hint": False, "source_note": True},
 }
 
 def slug(model):
