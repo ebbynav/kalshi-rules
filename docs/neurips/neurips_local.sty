@@ -1,0 +1,42 @@
+% Temporary stand-in for the official NeurIPS style. Same page geometry,
+% fonts and title block, used only to measure length until the official
+% neurips_2026.sty is in this folder. main.tex switches to it automatically.
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{neurips_local}[2026/12/01 stand-in with NeurIPS geometry]
+\RequirePackage[letterpaper,textheight=9in,textwidth=5.5in,top=1in,headheight=12pt,headsep=25pt,footskip=30pt]{geometry}
+\RequirePackage{natbib}
+\renewcommand{\rmdefault}{ptm}
+\renewcommand{\sfdefault}{phv}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5.5pt}
+\setlength{\footnotesep}{6.65pt}
+\setlength{\skip\footins}{9pt plus 4pt minus 2pt}
+\renewcommand{\footnoterule}{\kern-3pt \hrule width 12pc \kern 2.6pt}
+\makeatletter
+\newcommand{\@noticestring}{Preprint.}
+\renewcommand{\section}{\@startsection{section}{1}{\z@}{-2.0ex \@plus -0.5ex \@minus -0.2ex}{1.5ex \@plus 0.3ex \@minus 0.2ex}{\large\bf\raggedright}}
+\renewcommand{\subsection}{\@startsection{subsection}{2}{\z@}{-1.8ex \@plus -0.5ex \@minus -0.2ex}{0.8ex \@plus 0.2ex}{\normalsize\bf\raggedright}}
+\renewcommand{\paragraph}{\@startsection{paragraph}{4}{\z@}{1.5ex \@plus 0.5ex \@minus 0.2ex}{-1em}{\normalsize\bf}}
+\renewcommand{\@maketitle}{%
+  \vbox{\hsize\textwidth\linewidth\hsize\vskip 0.1in
+    \hrule height 4pt\vskip 0.25in\vskip -\parskip
+    \centering{\LARGE\bf \@title\par}\vskip 0.29in\vskip -\parskip
+    \hrule height 1pt\vskip 0.09in
+    \def\And{\end{tabular}\hfil\linebreak[0]\hfil\begin{tabular}[t]{c}\bf\rule{\z@}{24\p@}\ignorespaces}%
+    \def\AND{\end{tabular}\hfil\linebreak[4]\hfil\begin{tabular}[t]{c}\bf\rule{\z@}{24\p@}\ignorespaces}%
+    \begin{tabular}[t]{c}\bf\rule{\z@}{24\p@}\@author\end{tabular}%
+    \vskip 0.3in \@minus 0.1in}}
+\renewcommand{\maketitle}{\par\begingroup
+  \renewcommand{\thefootnote}{\fnsymbol{footnote}}
+  \renewcommand{\@makefnmark}{\hbox to \z@{$^{\@thefnmark}$\hss}}
+  \long\def\@makefntext##1{\parindent 1em\noindent\hbox to 1.8em{\hss$\m@th ^{\@thefnmark}$}##1}
+  \thispagestyle{empty}\@maketitle
+  \let\thanks\relax \gdef\@thanks{}\gdef\@author{}\gdef\@title{}
+  \let\maketitle\relax\endgroup
+  \let\@makefnmark\relax\let\@thefnmark\relax\let\@makefntext\relax
+  \thispagestyle{neuripsfirst}}
+\def\ps@neuripsfirst{\def\@oddhead{}\def\@evenhead{}\def\@oddfoot{\small\@noticestring\hfil}\def\@evenfoot{\small\@noticestring\hfil}}
+\renewenvironment{abstract}{%
+  \vskip 0.075in\centerline{\large\bf Abstract}\vspace{0.5ex}\begin{quote}}{\par\end{quote}\vskip 1ex}
+\makeatother
+\pagestyle{plain}

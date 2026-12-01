@@ -52,10 +52,14 @@ def main():
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--fake", action="store_true")
+    ap.add_argument("--subset", default="", help="file of item_ids to run (one per line), e.g. data/processed/test_subset.txt")
     a = ap.parse_args()
 
     items = pd.read_parquet(PROC / "items_study.parquet")
     items = items[(items.split == a.split) & items.domain.isin(a.domains.split(","))]
+    if a.subset:
+        keep = set((PROC.parent.parent / a.subset).read_text().split()) if not a.subset.startswith("/") else set(open(a.subset).read().split())
+        items = items[items.item_id.isin(keep)]
     if a.limit:
         items = items.sample(min(a.limit, len(items)), random_state=0)
     llm = FakeLLM() if a.fake else LLM(a.model)

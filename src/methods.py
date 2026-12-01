@@ -36,7 +36,9 @@ def ask(llm, user, max_tokens, temperature=0.0, sample=0):
     return r, last_json(r["text"])
 
 def usage(*rs):
+    th = [r.get("think_tok") for r in rs]  # None when a reply came from a cache entry saved before think_tok existed
     return {"calls": len(rs), "in_tok": sum(r["in_tok"] for r in rs), "out_tok": sum(r["out_tok"] for r in rs),
+            "think_tok": None if any(t is None for t in th) else sum(th),
             "latency": round(sum(r["latency"] for r in rs), 3)}
 
 def direct(llm, it, ev, rules=True, evidence=True):
@@ -188,6 +190,133 @@ def structured(llm, it, ev, apply="code", spec_override=None, value_override=Non
     return {"verdict": verdict, "confidence": conf, "spec": spec, "value": value, "quote": quote,
             "raw": json.dumps({"spec": spec, "value": value}), **u}
 
+# ---------------------------------------------------------------------------------------------
+# Robust I/O layer (final version). The format repairs that Milestone 3 applied post hoc now run
+# inside the pipeline, so strict scores are deployable scores:
+#   1. a deterministic parser (JSON first, then a "verdict: X" phrase, then a "value": N prefix of a
+#      cut-off JSON reply), 2. schema validation and canonicalization of the spec (normalize_spec),
+#   3. one retry with the exact error message when the reply is still unusable, and
+#   4. a short-label extractor prompt (no word-for-word quote), which removes the cause of the cut-off replies.
+# The first call of each method uses the same prompt as before, so dev results reuse the cache.
+VERDICT_WORD = re.compile(r"verdict(?:\s+(?:is|would be|should be))?\W{0,15}(yes|no|abstain)\b", re.I)
+VALUE_PREFIX = re.compile(r'"value"\s*:\s*"?(-?\d+(?:\.\d+)?)')
+RETRY_VERDICT = ("Your reply did not contain a valid verdict. Reply with only this JSON and nothing else: "
+                 '{"verdict": "YES" | "NO" | "ABSTAIN", "confidence": <number from 0 to 1>}')
+CMP_SET = {">", ">=", "<", "<=", "between"}
+
+FACT_PROMPT_R0 = """From the evidence, extract the measured value of this quantity: {quantity} (unit: {unit}).
+Return only JSON: {{"value": <number or null>, "source": "<label of the line you used, at most 8 words>"}}
+Use null for value if the evidence does not state it.
+
+Evidence:
+{evidence}"""
+
+# Final extractor. The added second line came from dev: gpt-oss 20B took the record high from the same report line.
+FACT_PROMPT_R = """From the evidence, extract the measured value of this quantity: {quantity} (unit: {unit}).
+Give the observed value for that date or period, not a record, normal, departure, forecast or earlier value.
+Return only JSON: {{"value": <number or null>, "source": "<label of the line you used, at most 8 words>"}}
+Use null for value if the evidence does not state it.
+
+Evidence:
+{evidence}"""
+
+def parse_verdict(text):
+    """(verdict, confidence, how): how is "json", "phrase" or "" (not found)."""
+    d = last_json(text)
+    v = verdict_of(d)
+    if v != "INVALID":
+        return v, conf_of(d), "json"
+    m = VERDICT_WORD.findall(text or "")
+    return (m[-1].upper(), None, "phrase") if m else ("INVALID", None, "")
+
+def retry(llm, user, first_text, msg, max_tokens):
+    return llm.chat([{"role": "system", "content": SYSTEM}, {"role": "user", "content": user},
+                     {"role": "assistant", "content": first_text or ""}, {"role": "user", "content": msg}],
+                    max_tokens=max_tokens)
+
+def ask_verdict(llm, user, max_tokens):
+    r, _ = ask(llm, user, max_tokens)
+    rs, repairs = [r], []
+    v, c, how = parse_verdict(r["text"])
+    if how == "phrase":
+        repairs.append("verdict phrase")
+    if v == "INVALID":
+        r2 = retry(llm, user, r["text"], RETRY_VERDICT, 60)
+        rs.append(r2)
+        v, c, how = parse_verdict(r2["text"])
+        repairs.append("verdict retry" + ("" if v != "INVALID" else " failed"))
+    return rs, v, c, repairs
+
+def direct_r(llm, it, ev):
+    rs, v, c, rep = ask_verdict(llm, f"{contract(it)}\n\nEvidence:\n{ev}\n\n{VERDICT_JSON}", 60)
+    return {"verdict": v, "confidence": c, "raw": rs[-1]["text"], "repairs": rep, **usage(*rs)}
+
+def cot_r(llm, it, ev):
+    user = (f"{contract(it)}\n\nEvidence:\n{ev}\n\nReason step by step in at most 150 words. "
+            f"Then, on the last line, {VERDICT_JSON[0].lower() + VERDICT_JSON[1:]}")
+    rs, v, c, rep = ask_verdict(llm, user, 400)
+    return {"verdict": v, "confidence": c, "raw": rs[-1]["text"], "repairs": rep, **usage(*rs)}
+
+def spec_problem(spec):
+    """None if the spec can be executed, else the error message sent back to the model."""
+    if not isinstance(spec, dict):
+        return "the reply is not one JSON object"
+    c = spec.get("comparator")
+    if c not in CMP_SET:
+        return 'the comparator must be one of ">", ">=", "<", "<=", "between"'
+    if c == "between":
+        if to_num(spec.get("low")) is None or to_num(spec.get("high")) is None:
+            return 'for "between", "low" and "high" must both be single numbers'
+    elif to_num(spec.get("threshold")) is None:
+        return f'for "{c}", "threshold" must be a single number'
+    return None
+
+def canon(d):
+    return normalize_spec(d) if isinstance(d, dict) else d
+
+def write_spec_r(llm, it):
+    user = SPEC_PROMPT.format(contract=contract(it))
+    r, d = ask(llm, user, 200)
+    rs, repairs, spec = [r], [], canon(d)
+    if spec_problem(d) and not spec_problem(spec):
+        repairs.append("spec canonicalized")
+    prob = spec_problem(spec)
+    if prob:
+        r2 = retry(llm, user, r["text"], f"Your spec cannot be used: {prob}. Return only the corrected JSON object.", 200)
+        rs.append(r2)
+        spec = canon(last_json(r2["text"]))
+        repairs.append("spec retry" + ("" if not spec_problem(spec) else " failed"))
+    return rs, spec, repairs
+
+def parse_value(text):
+    d = last_json(text)
+    if isinstance(d, dict) and "value" in d:
+        return to_num(d.get("value")), str(d.get("source") or d.get("quote") or ""), "json"
+    m = VALUE_PREFIX.search(text or "")
+    return (float(m.group(1)), "", "value prefix") if m else (None, "", "")
+
+def extract_fact_r(llm, spec, ev, prompt=None):
+    q = (spec or {}).get("quantity") or "the quantity named in the contract"
+    user = (prompt or FACT_PROMPT_R).format(quantity=q, unit=(spec or {}).get("unit", ""), evidence=ev)
+    r, _ = ask(llm, user, 150)
+    rs, repairs = [r], []
+    value, src, how = parse_value(r["text"])
+    if how == "value prefix":
+        repairs.append("value from cut-off JSON")
+    if not how:
+        r2 = retry(llm, user, r["text"], 'Reply with only this JSON: {"value": <number or null>, "source": "<at most 8 words>"}', 150)
+        rs.append(r2)
+        value, src, how = parse_value(r2["text"])
+        repairs.append("value retry" + ("" if how else " failed"))
+    return rs, value, src, repairs
+
+def structured_r(llm, it, ev, prompt=None):
+    rs1, spec, rep1 = write_spec_r(llm, it)
+    rs2, value, src, rep2 = extract_fact_r(llm, spec, ev, prompt)
+    verdict = evaluate_spec(spec, value) if not spec_problem(spec) else "ABSTAIN"
+    return {"verdict": verdict, "confidence": None, "spec": spec, "value": value, "quote": src,
+            "raw": json.dumps({"spec": spec, "value": value, "source": src}), "repairs": rep1 + rep2, **usage(*rs1, *rs2)}
+
 METHODS = {
     "B1_no_evidence": lambda llm, it, ev: direct(llm, it, ev, evidence=False),
     "B2_no_rules": lambda llm, it, ev: direct(llm, it, ev, rules=False),
@@ -198,5 +327,9 @@ METHODS = {
     "C4_spec_code": lambda llm, it, ev: structured(llm, it, ev, apply="code"),
     "O1_C4_gold_spec": lambda llm, it, ev: structured(llm, it, ev, spec_override=gold_spec(it)),
     "O2_C4_gold_value": lambda llm, it, ev: structured(llm, it, ev, value_override=it["value"]),
+    "C1_direct_r": direct_r,
+    "C2_cot_r": cot_r,
+    "C4_spec_code_r": structured_r,
+    "C4_spec_code_r0": lambda llm, it, ev: structured_r(llm, it, ev, FACT_PROMPT_R0),  # ablation: first extractor
     "O3_C2_gold_spec_text": lambda llm, it, ev: cot(llm, it, ev, extra="\n\nThe YES condition as a spec: " + json.dumps(gold_spec(it))),
 }

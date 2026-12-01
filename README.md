@@ -37,6 +37,56 @@ than direct prompting or chain of thought, on **real** Kalshi markets with **rea
 
 The oracle swaps (O1 to O3) split every error into **reading the rule**, **finding the value** or **applying the rule**.
 
+## Final system (Dec 2026)
+**Robust I/O layer** (`methods.py`, methods with the suffix `_r`). The final pipeline handles output-format failures
+itself, so strict scoring is the deployable result. The first-call prompts are the same as `C1_direct`, `C2_cot` and
+`C4_spec_code`.
+- Deterministic parser: JSON first, then a "verdict is X" phrase, then the value from an extractor reply whose JSON was cut off.
+- Spec schema check and canonical form (for example, a range given as a list becomes `low` and `high`).
+- One retry with the exact error message when a reply still has no valid answer.
+- Extractor prompt: a short label of the line used (no word-for-word quote), and the observed value, not a record or normal.
+- Every repair is saved in the item's `repairs` field. `C4_spec_code_r0` is the ablation with the first extractor prompt.
+
+**Whole-event resolution** (`event_methods.py`, `run_events.py`). All settled contracts of an event (6 to 70) in one
+pass. `E1_direct`: a JSON map of verdicts. `E2_cot`: reasoning, then the map. `E4_spec_code`: one spec line per
+contract and one value extraction; Python applies every spec. Metrics: contract accuracy, events with every contract
+right, coherence (one value explains all verdicts), tokens per contract. Output: `runs/<model>/events/<method>.jsonl`.
+
+**Models and test sets.** Gemma 4 31B (Gemini API free tier) runs all 504 test items. ALLaM 2 7B, Qwen 3.8 27B and
+gpt-oss 20B (Groq free tier) run a fixed subset because of daily token limits; ALLaM adds more test items as its budget allows (`make_subset.py`: a quarter of the test events per domain, seed 2026, 138 items from 20 events,
+`data/processed/test_subset.txt`). Whole events: all 75 test events (970 contracts); ALLaM only the 71 with at most 30.
+Gemma's hidden thinking counts toward the output limit, so its limit is 8,192 tokens (`MIN_COMPLETION` in `config.py`).
+Its first event run with 2,048 tokens cut 6 of 75 E1 answers; it is kept in `runs/gemma-4-31b-it/events_limit2048/`.
+Gemma's test C1 and C4 ran with 2,048 tokens (no reply was cut); set its limit to 2048 to replay them from the cache.
+E4 spec-line parser fix (Nov 29): the pattern now accepts unit marks such as "between 81° and 82°" (gpt-oss 20B). Before
+the fix, 5 gpt-oss weather events lost 4 range contracts each. `src/rescore_events.py` re-scored the finished events
+from the cache (no API calls); the old records are in `runs/openai_gpt-oss-20b/events_parser_v1/`.
+E4 lenient check (Nov 30): ALLaM 2 7B often writes words before the comparator ("C01: Average regular gas prices
+<= $4.09"), which the strict pattern rejects. `src/lenient_e4.py` re-scores the finished E4 events from the cache with a
+pattern that skips such words (no API calls) and writes `results/final/lenient_e4.json`. Strict scoring stays the main
+result; rerun the check after new E4 events, before `final_report.py` (the report marks a stale check).
+Weather source (Nov 30): the weather rules name the NWS station report (for example CLINYC) but say the value is
+"according to The Weather Company". We give the NWS report; its observed value equals the settled value on all 384 study
+weather items (`selftest.py`). The report pattern now also reads a value with a record mark ("87R"); this changed only
+the departure field of the 6 items of one Denver day, and no reported number.
+
+```bash
+./run_final.sh                        # dev check of the robust layer (ALLaM 2 7B, gpt-oss 20B)
+./run_allam_final.sh                  # ALLaM 2 7B: test subset, events, then the rest of the test split
+./run_final2.sh                       # Qwen 3.8 27B and gpt-oss 20B: test subset and events, in order of value per token
+./run_final3.sh                       # Qwen 3.8 27B: E2 (chain of thought) on all test events
+MODEL=gemma-4-31b-it ./run_gemini.sh  # Gemma 4 31B: all test items, events, dev check (needs GEMINI_API_KEY in .env)
+cd src && python3 selftest.py && python3 lenient_e4.py --models allam-2-7b,qwen/qwen3.8-27b,openai/gpt-oss-20b,gemma-4-31b-it \
+  && python3 final_report.py && python3 final_fig.py
+cd ../docs && node make_final_pdf.js           # docs/Final_Report.pdf (DRAFT=1 marks numbers still pending)
+docs/neurips/build.sh                          # docs/neurips/main.pdf: the submitted report (NeurIPS 2026 style, 8 pages)
+streamlit run src/app.py                       # demo: one contract, a whole event, result tables
+```
+Every number in the final report is read from `results/final/numbers.json` (strict scoring, paired differences with
+95% intervals from a bootstrap over events). The demo replays the saved test outputs by default, so it needs no API key.
+The course limits the report to 8 pages in NeurIPS format, so `docs/neurips/main.tex` is the submitted report; it
+takes its numbers and figures from `docs/Final_Report.pdf` (the longer HTML version) and `docs/final_*.svg`.
+
 ## "When" features (`features.py`)
 Threshold type, distance to the threshold in ladder steps (`near` = within 1 step), domain, whether a distractor
 number in the report would flip the answer (`distractor_flip`), departure from normal, and prior conflict
@@ -90,5 +140,5 @@ Item-level audits: `results/m3/c4_repairs.csv` lists every strict C4 error of AL
 direct answers on weather.
 
 ## Free Groq tier
-Each model has its own daily token limit, so `./run_free_tier.sh` runs one queue per model and waits at the cap
-(`LLM_WAIT_DAILY=1`) instead of stopping. The test split needs a paid tier.
+Each model has its own daily token limit, so the run scripts run one queue per model and wait at the cap
+(`LLM_WAIT_DAILY=1`) instead of stopping. A client-side limiter (`LLM_TPM`) keeps each queue under the per-minute limit.

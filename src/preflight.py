@@ -1,13 +1,14 @@
 from config import DEFAULT_MODEL
 import os, sys
-from llm import LLM, load_env
+from llm import LLM, PROVIDERS, load_env, provider
 
 def main(model):
     load_env()
-    if not os.environ.get("GROQ_API_KEY"):
-        sys.exit("No key: open kalshi_rules/.env and paste your key after GROQ_API_KEY=")
+    key_env = PROVIDERS[provider()][1]
+    if not os.environ.get(key_env):
+        sys.exit(f"No key: open kalshi_rules/.env and paste your key after {key_env}=")
     llm = LLM(model)
-    ids = sorted(m.id for m in llm.client.models.list().data)
+    ids = sorted(m.id.removeprefix("models/") for m in llm.client.models.list().data)
     if model not in ids:
         print("Model not served. Available models:\n  " + "\n  ".join(ids))
         sys.exit(f"Set MODEL to one of the ids above, e.g. MODEL=<id> ./run_all.sh")

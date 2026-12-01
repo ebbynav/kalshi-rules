@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 292" font-family="Arial, Helvetica, sans-serif" font-size="11">
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#52514e"/>
+    </marker>
+  </defs>
+  <style>
+    .in { fill: #ffffff; stroke: #0b0b0b; stroke-width: 1; }
+    .llm { fill: #e3eefb; stroke: #2a78d6; stroke-width: 1.2; }
+    .io { fill: #efefec; stroke: #9a9893; stroke-width: 1.2; }
+    .code { fill: #fde9df; stroke: #eb6834; stroke-width: 1.2; }
+    .ln { stroke: #52514e; stroke-width: 1.1; fill: none; }
+    .lab { font-weight: bold; font-size: 11.5px; }
+    .t { fill: #0b0b0b; }
+    .s { fill: #52514e; font-size: 10px; }
+  </style>
+
+  <!-- inputs -->
+  <rect class="in" x="8" y="62" width="148" height="44" rx="4"/>
+  <text class="t" x="82" y="80" text-anchor="middle">Contract rules</text>
+  <text class="s" x="82" y="95" text-anchor="middle">and YES label</text>
+  <rect class="in" x="8" y="122" width="148" height="44" rx="4"/>
+  <text class="t" x="82" y="140" text-anchor="middle">Evidence</text>
+  <text class="s" x="82" y="155" text-anchor="middle">NWS report or official value</text>
+  <path class="ln" d="M156,84 H168 M156,144 H168"/>
+  <path class="ln" d="M168,30 V236"/>
+
+  <!-- C1 -->
+  <path class="ln" d="M168,30 H204" marker-end="url(#ah)"/>
+  <text class="lab" x="174" y="26">C1</text>
+  <rect class="llm" x="206" y="14" width="170" height="32" rx="4"/>
+  <text class="t" x="291" y="34" text-anchor="middle">LLM: verdict as JSON</text>
+  <path class="ln" d="M376,30 H394" marker-end="url(#ah)"/>
+  <rect class="io" x="396" y="14" width="170" height="32" rx="4"/>
+  <text class="t" x="481" y="34" text-anchor="middle">parse; 1 retry</text>
+  <path class="ln" d="M566,30 H742" marker-end="url(#ah)"/>
+  <text class="t" x="748" y="34">YES / NO</text>
+
+  <!-- C2 -->
+  <path class="ln" d="M168,74 H204" marker-end="url(#ah)"/>
+  <text class="lab" x="174" y="70">C2</text>
+  <rect class="llm" x="206" y="58" width="170" height="32" rx="4"/>
+  <text class="t" x="291" y="78" text-anchor="middle">LLM: reason, then JSON</text>
+  <path class="ln" d="M376,74 H394" marker-end="url(#ah)"/>
+  <rect class="io" x="396" y="58" width="170" height="32" rx="4"/>
+  <text class="t" x="481" y="78" text-anchor="middle">parse; 1 retry</text>
+  <path class="ln" d="M566,74 H742" marker-end="url(#ah)"/>
+  <text class="t" x="748" y="78">YES / NO</text>
+
+  <!-- C4 -->
+  <path class="ln" d="M168,124 H204" marker-end="url(#ah)"/>
+  <path class="ln" d="M168,168 H204" marker-end="url(#ah)"/>
+  <text class="lab" x="174" y="120">C4</text>
+  <rect class="llm" x="206" y="106" width="170" height="36" rx="4"/>
+  <text class="t" x="291" y="121" text-anchor="middle">LLM call 1: write spec</text>
+  <text class="s" x="291" y="135" text-anchor="middle">quantity, comparator, bounds</text>
+  <path class="ln" d="M376,124 H394" marker-end="url(#ah)"/>
+  <rect class="io" x="396" y="106" width="170" height="36" rx="4"/>
+  <text class="t" x="481" y="121" text-anchor="middle">schema check, canonical</text>
+  <text class="t" x="481" y="135" text-anchor="middle">form; 1 retry</text>
+  <rect class="llm" x="206" y="150" width="170" height="36" rx="4"/>
+  <text class="t" x="291" y="165" text-anchor="middle">LLM call 2: extract value</text>
+  <text class="s" x="291" y="179" text-anchor="middle">observed value + line label</text>
+  <path class="ln" d="M376,168 H394" marker-end="url(#ah)"/>
+  <rect class="io" x="396" y="150" width="170" height="36" rx="4"/>
+  <text class="t" x="481" y="165" text-anchor="middle">parse (also cut-off JSON);</text>
+  <text class="t" x="481" y="179" text-anchor="middle">1 retry</text>
+  <path class="ln" d="M566,124 H578 V140 H588" marker-end="url(#ah)"/>
+  <path class="ln" d="M566,168 H578 V152 H588" marker-end="url(#ah)"/>
+  <rect class="code" x="590" y="128" width="140" height="36" rx="4"/>
+  <text class="t" x="660" y="143" text-anchor="middle">Python applies</text>
+  <text class="t" x="660" y="157" text-anchor="middle">spec to value</text>
+  <path class="ln" d="M730,146 H742" marker-end="url(#ah)"/>
+  <text class="t" x="748" y="150">YES / NO</text>
+
+  <!-- E4 -->
+  <line x1="168" y1="200" x2="812" y2="200" stroke="#cfcdc6" stroke-dasharray="3 3"/>
+  <text class="s" x="206" y="214">Whole event (6 to 70 sibling contracts, one shared value); E1 and E2 work like C1 and C2 with a JSON map of verdicts</text>
+  <path class="ln" d="M168,236 H204" marker-end="url(#ah)"/>
+  <text class="lab" x="174" y="232">E4</text>
+  <rect class="llm" x="206" y="220" width="170" height="36" rx="4"/>
+  <text class="t" x="291" y="235" text-anchor="middle">1 spec line per contract;</text>
+  <text class="t" x="291" y="249" text-anchor="middle">extract the value once</text>
+  <path class="ln" d="M376,238 H394" marker-end="url(#ah)"/>
+  <rect class="io" x="396" y="220" width="170" height="36" rx="4"/>
+  <text class="t" x="481" y="235" text-anchor="middle">parse lines; retry that</text>
+  <text class="t" x="481" y="249" text-anchor="middle">names missing contracts</text>
+  <path class="ln" d="M566,238 H588" marker-end="url(#ah)"/>
+  <rect class="code" x="590" y="220" width="140" height="36" rx="4"/>
+  <text class="t" x="660" y="235" text-anchor="middle">Python applies</text>
+  <text class="t" x="660" y="249" text-anchor="middle">every spec</text>
+  <path class="ln" d="M730,238 H742" marker-end="url(#ah)"/>
+  <text class="t" x="748" y="242">all verdicts</text>
+
+  <!-- legend -->
+  <rect class="llm" x="206" y="272" width="14" height="11" rx="2"/>
+  <text class="s" x="225" y="281">model call</text>
+  <rect class="io" x="300" y="272" width="14" height="11" rx="2"/>
+  <text class="s" x="319" y="281">robust I/O layer (deterministic code)</text>
+  <rect class="code" x="510" y="272" width="14" height="11" rx="2"/>
+  <text class="s" x="529" y="281">code decides</text>
+</svg>

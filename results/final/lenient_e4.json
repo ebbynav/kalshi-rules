@@ -1,0 +1,180 @@
+{
+ "allam-2-7b": {
+  "events": 71,
+  "contracts": 710,
+  "e1_correct": 401,
+  "strict_correct": 296,
+  "lenient_correct": 343,
+  "strict_invalid": 248,
+  "lenient_invalid": 154,
+  "replay_mismatch": 0,
+  "by_size": {
+   "7 to 30": {
+    "events": 21,
+    "contracts": 410,
+    "e1_correct": 202,
+    "strict_correct": 88,
+    "lenient_correct": 135,
+    "e1_acc": 0.4926829268292683,
+    "strict_acc": 0.2146341463414634,
+    "lenient_acc": 0.32926829268292684
+   },
+   "6 (weather)": {
+    "events": 50,
+    "contracts": 300,
+    "e1_correct": 199,
+    "strict_correct": 208,
+    "lenient_correct": 208,
+    "e1_acc": 0.6633333333333333,
+    "strict_acc": 0.6933333333333334,
+    "lenient_acc": 0.6933333333333334
+   }
+  },
+  "e1_acc": 0.5647887323943662,
+  "strict_acc": 0.4169014084507042,
+  "lenient_acc": 0.4830985915492958,
+  "strict_invalid_share": 0.3492957746478873,
+  "lenient_invalid_share": 0.21690140845070421
+ },
+ "qwen/qwen3.8-27b": {
+  "events": 75,
+  "contracts": 970,
+  "e1_correct": 938,
+  "strict_correct": 970,
+  "lenient_correct": 970,
+  "strict_invalid": 0,
+  "lenient_invalid": 0,
+  "replay_mismatch": 0,
+  "by_size": {
+   "7 to 30": {
+    "events": 21,
+    "contracts": 410,
+    "e1_correct": 391,
+    "strict_correct": 410,
+    "lenient_correct": 410,
+    "e1_acc": 0.9536585365853658,
+    "strict_acc": 1.0,
+    "lenient_acc": 1.0
+   },
+   "31 to 70": {
+    "events": 4,
+    "contracts": 260,
+    "e1_correct": 253,
+    "strict_correct": 260,
+    "lenient_correct": 260,
+    "e1_acc": 0.9730769230769231,
+    "strict_acc": 1.0,
+    "lenient_acc": 1.0
+   },
+   "6 (weather)": {
+    "events": 50,
+    "contracts": 300,
+    "e1_correct": 294,
+    "strict_correct": 300,
+    "lenient_correct": 300,
+    "e1_acc": 0.98,
+    "strict_acc": 1.0,
+    "lenient_acc": 1.0
+   }
+  },
+  "e1_acc": 0.9670103092783505,
+  "strict_acc": 1.0,
+  "lenient_acc": 1.0,
+  "strict_invalid_share": 0.0,
+  "lenient_invalid_share": 0.0
+ },
+ "openai/gpt-oss-20b": {
+  "events": 75,
+  "contracts": 970,
+  "e1_correct": 969,
+  "strict_correct": 962,
+  "lenient_correct": 962,
+  "strict_invalid": 0,
+  "lenient_invalid": 0,
+  "replay_mismatch": 0,
+  "by_size": {
+   "7 to 30": {
+    "events": 21,
+    "contracts": 410,
+    "e1_correct": 409,
+    "strict_correct": 410,
+    "lenient_correct": 410,
+    "e1_acc": 0.9975609756097561,
+    "strict_acc": 1.0,
+    "lenient_acc": 1.0
+   },
+   "31 to 70": {
+    "events": 4,
+    "contracts": 260,
+    "e1_correct": 260,
+    "strict_correct": 260,
+    "lenient_correct": 260,
+    "e1_acc": 1.0,
+    "strict_acc": 1.0,
+    "lenient_acc": 1.0
+   },
+   "6 (weather)": {
+    "events": 50,
+    "contracts": 300,
+    "e1_correct": 300,
+    "strict_correct": 292,
+    "lenient_correct": 292,
+    "e1_acc": 1.0,
+    "strict_acc": 0.9733333333333334,
+    "lenient_acc": 0.9733333333333334
+   }
+  },
+  "e1_acc": 0.9989690721649485,
+  "strict_acc": 0.9917525773195877,
+  "lenient_acc": 0.9917525773195877,
+  "strict_invalid_share": 0.0,
+  "lenient_invalid_share": 0.0
+ },
+ "gemma-4-31b-it": {
+  "events": 75,
+  "contracts": 970,
+  "e1_correct": 970,
+  "strict_correct": 970,
+  "lenient_correct": 970,
+  "strict_invalid": 0,
+  "lenient_invalid": 0,
+  "replay_mismatch": 0,
+  "by_size": {
+   "7 to 30": {
+    "events": 21,
+    "contracts": 410,
+    "e1_correct": 410,
+    "strict_correct": 410,
+    "lenient_correct": 410,
+    "e1_acc": 1.0,
+    "strict_acc": 1.0,
+    "lenient_acc": 1.0
+   },
+   "6 (weather)": {
+    "events": 50,
+    "contracts": 300,
+    "e1_correct": 300,
+    "strict_correct": 300,
+    "lenient_correct": 300,
+    "e1_acc": 1.0,
+    "strict_acc": 1.0,
+    "lenient_acc": 1.0
+   },
+   "31 to 70": {
+    "events": 4,
+    "contracts": 260,
+    "e1_correct": 260,
+    "strict_correct": 260,
+    "lenient_correct": 260,
+    "e1_acc": 1.0,
+    "strict_acc": 1.0,
+    "lenient_acc": 1.0
+   }
+  },
+  "e1_acc": 1.0,
+  "strict_acc": 1.0,
+  "lenient_acc": 1.0,
+  "strict_invalid_share": 0.0,
+  "lenient_invalid_share": 0.0
+ }
+}
