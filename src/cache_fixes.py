@@ -1,8 +1,9 @@
 """Three items of the report's future work, tested on the saved outputs only (no API calls, no cache replay).
 
-1. value_check: a check in code of the extracted value on the NWS climate report. The observed value is the first
-   number on its row; a record, normal, departure or last-year value is not (methods.value_check). A flagged value is
-   replaced by the first number of its row, and the saved spec is applied again. C4 (single contracts, the test items
+1. value_check: a check in code of the extracted value on the NWS climate report (methods.value_check). On the row
+   the contract names (MAXIMUM or MINIMUM) the observed value comes first; a value later on that row (record, normal,
+   departure, last year) is replaced by the row's first number and the saved spec is applied again. A value on another
+   row or not in the report is flagged for a person and kept. C4 (single contracts, the test items
    of the report) and E4 (whole test events), weather only, every model. Upper bound: evidence.cli_numbers, a parser
    for this one report layout, reads the observed value of every report.
 2. hybrid (ALLaM 2 7B): one spec per call and one value per event. Each contract's spec is its single-contract C4 spec
@@ -20,7 +21,7 @@ from config import ROOT, RUNS, slug
 from evaluate import paired_diff
 from event_methods import cid, coherent
 from evidence import bundle, cli_numbers
-from methods import evaluate_spec, spec_problem, checked_value
+from methods import evaluate_spec, spec_problem, checked_value, FLAGGED
 import run_events
 from final_report import MODELS, ITEM, ITEMS, SUBSET, item_frame, boot_ci, event_pair, clean
 
@@ -46,13 +47,42 @@ def report_test_items(df, model):
 
 # 1. value check -------------------------------------------------------------------------------------------------------
 
+STATUSES = ("ok", "replace", "other_row", "not_found", "no_value", "no_row", "missing")
+
+def counters():
+    return {"extracted": 0, "wrong_value": 0, **{k: 0 for k in STATUSES}, "flagged": 0, "flagged_wrong_value": 0,
+            "false_alarms": 0, "ok_wrong_value": 0, "replaced_right": 0,
+            "gains_right_value": 0, "gains_still_wrong_value": 0, "losses": 0, "cases": []}
+
+def tally(out, c, value, gold_v, new, case):
+    """Count one checked value. A false alarm is a right value that was flagged; ok_wrong_value is a wrong value that
+    passed. A gain whose new value is still wrong would be luck (the wrong value on the right side of the threshold)."""
+    right = same(value, gold_v)
+    out[c["status"]] += 1
+    if value is not None:
+        out["extracted"] += 1
+        out["wrong_value"] += int(not right)
+    out["ok_wrong_value"] += int(c["status"] == "ok" and not right)
+    if c["status"] in FLAGGED:
+        out["flagged"] += 1
+        out["flagged_wrong_value"] += int(not right)
+        out["false_alarms"] += int(right)
+        out["replaced_right"] += int(c["status"] == "replace" and same(new, gold_v))
+        out["cases"].append({**case, "status": c["status"], "value": value, "new": new, "true": gold_v,
+                             "line": c.get("line")})
+
+def gains(out, before, after, new, gold_v):
+    """before/after: right or not, per contract."""
+    for b, a in zip(before, after):
+        out["gains_right_value"] += int(a and not b and same(new, gold_v))
+        out["gains_still_wrong_value"] += int(a and not b and not same(new, gold_v))
+        out["losses"] += int(b and not a)
+
 def c4_value_check(model, df):
     used = report_test_items(df, model)
     d = df[(df.method == "C4_spec_code_r") & df.item_id.isin(used)]
-    out = {"items": len(d), "weather_items": 0, "wrong_value": 0, "flagged": 0, "flagged_wrong_value": 0, "fixed": 0,
-           "false_alarms": 0, "not_found": 0, "no_value": 0, "replay_mismatch": 0, "wrong_value_first_on_a_row": 0,
-           "gains_right_value": 0, "gains_still_wrong_value": 0, "losses": 0,
-           "correct_before": int(d.correct.sum()), "correct_after": 0, "correct_layout_parser": 0, "examples": []}
+    out = {"items": len(d), "weather_items": 0, **counters(), "replay_mismatch": 0,
+           "correct_before": int(d.correct.sum()), "correct_after": 0, "correct_layout_parser": 0}
     for r in d.itertuples():
         it = {**ITEMS.loc[r.item_id].to_dict(), "item_id": r.item_id}
         if it["domain"] != "weather":
@@ -64,26 +94,11 @@ def c4_value_check(model, df):
         pv, gold_v = num(r.pred_value), it["value"]
         if apply(r.spec, pv) != (r.verdict if r.verdict in ("YES", "NO") else "INVALID"):
             out["replay_mismatch"] += 1
-        new, c = checked_value(ev, pv)
-        right = same(pv, gold_v)
-        out["wrong_value"] += int(not right)
-        out["not_found"] += int(c["status"] == "not_found")
-        out["no_value"] += int(c["status"] == "no_value")
-        if c["status"] == "flagged":
-            out["flagged"] += 1
-            out["flagged_wrong_value"] += int(not right)
-            out["false_alarms"] += int(right)
-            out["fixed"] += int(not right and same(new, gold_v))
-            if len(out["examples"]) < 4:
-                out["examples"].append({"item": r.item_id, "value": pv, "line": c["line"], "suggested": c["suggested"],
-                                        "true": gold_v})
+        new, c = checked_value(ev, pv, it["measure"])
+        tally(out, c, pv, gold_v, new, {"item": r.item_id})
         ok = apply(r.spec, new) == r.gold
         out["correct_after"] += int(ok)
-        # a gain whose new value is still wrong is luck: the wrong value falls on the right side of the threshold
-        out["gains_right_value"] += int(ok and not r.correct and same(new, gold_v))
-        out["gains_still_wrong_value"] += int(ok and not r.correct and not same(new, gold_v))
-        out["losses"] += int(r.correct and not ok)
-        out["wrong_value_first_on_a_row"] += int(not right and c["status"] == "ok")  # the check cannot see these
+        gains(out, [bool(r.correct)], [ok], new, gold_v)
         obs = (cli_numbers(it).get(it["measure"]) or {}).get("observed")
         out["correct_layout_parser"] += int(apply(r.spec, obs) == r.gold)
     n = max(out["items"], 1)
@@ -103,12 +118,9 @@ def e4_value_check(model, evs):
     if not e4:
         return None
     out = {"events": len(e4), "contracts": sum(r["n"] for r in e4.values()), "weather_events": 0, "weather_contracts": 0,
-           "wrong_value_events": 0, "flagged": 0, "flagged_wrong_value": 0, "fixed": 0, "false_alarms": 0,
-           "not_found": 0, "no_value": 0, "replay_mismatch": 0, "wrong_value_first_on_a_row": 0,
-           "gains_right_value": 0, "gains_still_wrong_value": 0, "losses": 0,
-           "weather_correct_before": 0, "weather_correct_after": 0,
+           **counters(), "replay_mismatch": 0, "weather_correct_before": 0, "weather_correct_after": 0,
            "weather_all_right_before": 0, "weather_all_right_after": 0, "all_right_before": 0, "all_right_after": 0,
-           "correct_before": 0, "correct_after": 0, "examples": []}
+           "correct_before": 0, "correct_after": 0}
     after = []
     for r in e4.values():
         ids = [cid(i) for i in range(r["n"])]
@@ -123,28 +135,13 @@ def e4_value_check(model, evs):
         gold_v = e["contracts"][0]["value"]
         if [apply(r["specs"].get(i), r["value"]) for i in ids] != r["pred"]:
             out["replay_mismatch"] += 1
-        new, c = checked_value(e["evidence"], r["value"])
+        new, c = checked_value(e["evidence"], r["value"], e["contracts"][0]["measure"])
         pred = [apply(r["specs"].get(i), new) for i in ids]
         nc = sum(p == g for p, g in zip(pred, r["gold"]))
-        right = same(r["value"], gold_v)
+        tally(out, c, r["value"], gold_v, new, {"event": r["event"]})
+        gains(out, [p == g for p, g in zip(r["pred"], r["gold"])], [p == g for p, g in zip(pred, r["gold"])], new, gold_v)
         out["weather_events"] += 1
         out["weather_contracts"] += r["n"]
-        out["wrong_value_events"] += int(not right)
-        out["not_found"] += int(c["status"] == "not_found")
-        out["no_value"] += int(c["status"] == "no_value")
-        out["wrong_value_first_on_a_row"] += int(not right and c["status"] == "ok")
-        for p0, p1, g in zip(r["pred"], pred, r["gold"]):
-            out["gains_right_value"] += int(p1 == g != p0 and same(new, gold_v))
-            out["gains_still_wrong_value"] += int(p1 == g != p0 and not same(new, gold_v))
-            out["losses"] += int(p0 == g != p1)
-        if c["status"] == "flagged":
-            out["flagged"] += 1
-            out["flagged_wrong_value"] += int(not right)
-            out["false_alarms"] += int(right)
-            out["fixed"] += int(not right and same(new, gold_v))
-            if len(out["examples"]) < 4:
-                out["examples"].append({"event": r["event"], "value": r["value"], "line": c["line"],
-                                        "suggested": c["suggested"], "true": gold_v})
         out["weather_correct_before"] += r["n_correct"]
         out["weather_correct_after"] += nc
         out["weather_all_right_before"] += int(r["n_correct"] == r["n"])
@@ -177,7 +174,8 @@ def hybrid(model, df, evs):
         res = {"event": e, "domain": r["domain"], "n": r["n"], "covered": have == r["n"], "have_spec": have}
         if res["covered"]:
             cs, value = evs[e]["contracts"], r["value"]
-            vchk = checked_value(evs[e]["evidence"], value)[0] if r["domain"] == "weather" else value
+            vchk = (checked_value(evs[e]["evidence"], value, evs[e]["contracts"][0]["measure"])[0]
+                    if r["domain"] == "weather" else value)
             preds = {"E1": e1[e]["pred"], "E4": r["pred"], "hybrid": [apply(specs[i], value) for i in r["item_ids"]],
                      "hybrid_value_check": [apply(specs[i], vchk) for i in r["item_ids"]]}
             for name, pred in preds.items():
@@ -244,8 +242,9 @@ def router(model, df):
         if routed.empty:
             continue
         accs = {m: ts[ts.method == m].correct.mean() for m in cands}
-        best = max(cands, key=lambda m: (accs[m], -tok(ts[ts.method == m])))
-        diff, lo, hi, n = paired_diff(pd.concat([ts, routed.assign(method="router")]), "router", best)
+        best = max(cands, key=lambda m: (accs[m], -tok(ts[ts.method == m])))  # best on test, for information only
+        # the fair baseline is the single method picked on dev (the router's default), not the best one on test
+        diff, lo, hi, n = paired_diff(pd.concat([ts, routed.assign(method="router")]), "router", default)
         rlo, rhi = boot_ci(routed.correct, routed.event)
         out[name] = {"dev_items": int(dv.item_id.nunique()), "dev_cells": len(pick), "default": default,
                      "test_items": int(ts.item_id.nunique()), "test_events": int(ts.event.nunique()),
@@ -253,7 +252,7 @@ def router(model, df):
                      "router": {"acc": routed.correct.mean(), "lo": rlo, "hi": rhi, "tok": tok(routed),
                                 "routed_to": routed.method.value_counts().to_dict()},
                      "oracle_best_per_item": ts.groupby("item_id").correct.max().mean(),
-                     "best_single": best, "router_minus_best": {"diff": diff, "lo": lo, "hi": hi, "n": n},
+                     "best_single_on_test": best, "router_minus_default": {"diff": diff, "lo": lo, "hi": hi, "n": n},
                      "picks": {"|".join(map(str, k)): v for k, v in pick.items()}}
     return out or None
 
@@ -273,14 +272,16 @@ def main():
     dest.write_text(json.dumps(clean(res), indent=1, allow_nan=False))
     for model, r in res.items():
         c4, e4 = r["value_check"]["C4"], r["value_check"]["E4"] or {}
-        print(f"{r['name']}: C4 {c4['acc_before']:.3f} -> {c4['acc_after']:.3f} (flags {c4['flagged']}, fixed {c4['fixed']}, "
-              f"false alarms {c4['false_alarms']}, parser bound {c4['acc_layout_parser']:.3f}, replay mismatch "
-              f"{c4['replay_mismatch']}); E4 {e4.get('acc_before', 0):.3f} -> {e4.get('acc_after', 0):.3f} (flags "
-              f"{e4.get('flagged')}, fixed {e4.get('fixed')}, false alarms {e4.get('false_alarms')}, replay mismatch "
-              f"{e4.get('replay_mismatch')})")
+        for k, o in (("C4", c4), ("E4", e4)):
+            if o:
+                print(f"{r['name']} {k}: {o['acc_before']:.3f} -> {o['acc_after']:.3f}; {o['extracted']} weather values, "
+                      f"{o['wrong_value']} wrong, flagged {o['flagged']} (replaced {o['replace']}, right "
+                      f"{o['replaced_right']}; other row {o['other_row']}; not found {o['not_found']}), false alarms "
+                      f"{o['false_alarms']}, wrong but ok {o['ok_wrong_value']}, gains {o['gains_right_value']} + luck "
+                      f"{o['gains_still_wrong_value']}, losses {o['losses']}, replay mismatch {o['replay_mismatch']}")
         for k, o in (r["router"] or {}).items():
-            print(f"   router {k}: {o['router']['acc']:.3f} at {o['router']['tok']:.0f} tok vs {o['best_single']} "
-                  f"{o['methods'][o['best_single']]['acc']:.3f} at {o['methods'][o['best_single']]['tok']:.0f}; "
+            print(f"   router {k}: {o['router']['acc']:.3f} at {o['router']['tok']:.0f} tok vs {o['default']} "
+                  f"{o['methods'][o['default']]['acc']:.3f} at {o['methods'][o['default']]['tok']:.0f}; "
                   f"routed {o['router']['routed_to']}")
         for lab, b in (r.get("hybrid") or {}).get("by_domain", {}).items():
             print(f"   hybrid [{lab}] {b['events']} events: E1 {b['E1']['acc']:.3f} E4 {b['E4']['acc']:.3f} hybrid "

@@ -585,53 +585,223 @@
   "C4": {
    "items": 138,
    "weather_items": 78,
+   "extracted": 78,
    "wrong_value": 24,
-   "flagged": 11,
-   "flagged_wrong_value": 11,
-   "fixed": 6,
-   "false_alarms": 0,
+   "ok": 54,
+   "replace": 6,
+   "other_row": 11,
    "not_found": 7,
    "no_value": 0,
-   "replay_mismatch": 0,
-   "wrong_value_first_on_a_row": 6,
+   "no_row": 0,
+   "missing": 0,
+   "flagged": 24,
+   "flagged_wrong_value": 24,
+   "false_alarms": 0,
+   "ok_wrong_value": 0,
+   "replaced_right": 6,
    "gains_right_value": 2,
-   "gains_still_wrong_value": 1,
+   "gains_still_wrong_value": 0,
    "losses": 0,
-   "correct_before": 130,
-   "correct_after": 133,
-   "correct_layout_parser": 138,
-   "examples": [
+   "cases": [
+    {
+     "item": "KXHIGHAUS-26OCT20-T88",
+     "status": "other_row",
+     "value": 0.0,
+     "new": 0.0,
+     "true": 84.0,
+     "line": "YESTERDAY        0.00          3.79 1993   0.17  -0.17     0.00"
+    },
+    {
+     "item": "KXHIGHAUS-26OCT20-T81",
+     "status": "other_row",
+     "value": 0.0,
+     "new": 0.0,
+     "true": 84.0,
+     "line": "YESTERDAY        0.00          3.79 1993   0.17  -0.17     0.00"
+    },
+    {
+     "item": "KXHIGHAUS-26OCT20-B87.5",
+     "status": "other_row",
+     "value": 0.0,
+     "new": 0.0,
+     "true": 84.0,
+     "line": "YESTERDAY        0.00          3.79 1993   0.17  -0.17     0.00"
+    },
+    {
+     "item": "KXHIGHAUS-26OCT20-B85.5",
+     "status": "other_row",
+     "value": 0.0,
+     "new": 0.0,
+     "true": 84.0,
+     "line": "YESTERDAY        0.00          3.79 1993   0.17  -0.17     0.00"
+    },
+    {
+     "item": "KXHIGHAUS-26OCT20-B83.5",
+     "status": "other_row",
+     "value": 0.0,
+     "new": 0.0,
+     "true": 84.0,
+     "line": "YESTERDAY        0.00          3.79 1993   0.17  -0.17     0.00"
+    },
+    {
+     "item": "KXHIGHAUS-26OCT20-B81.5",
+     "status": "other_row",
+     "value": 0.0,
+     "new": 0.0,
+     "true": 84.0,
+     "line": "YESTERDAY        0.00          3.79 1993   0.17  -0.17     0.00"
+    },
+    {
+     "item": "KXLOWTNYC-26NOV14-T41",
+     "status": "not_found",
+     "value": 34.0,
+     "new": 34.0,
+     "true": 38.0,
+     "line": null
+    },
     {
      "item": "KXLOWTNYC-26NOV14-T34",
+     "status": "other_row",
      "value": 34.72,
-     "line": "SINCE JAN 1     41.72                     43.18  -1.46    34.72",
-     "suggested": 41.72,
-     "true": 38.0
+     "new": 34.72,
+     "true": 38.0,
+     "line": "SINCE JAN 1     41.72                     43.18  -1.46    34.72"
     },
     {
      "item": "KXLOWTNYC-26NOV14-B40.5",
+     "status": "other_row",
      "value": 34.72,
-     "line": "SINCE JAN 1     41.72                     43.18  -1.46    34.72",
-     "suggested": 41.72,
-     "true": 38.0
+     "new": 34.72,
+     "true": 38.0,
+     "line": "SINCE JAN 1     41.72                     43.18  -1.46    34.72"
     },
     {
      "item": "KXLOWTNYC-26NOV14-B38.5",
+     "status": "other_row",
      "value": 34.72,
-     "line": "SINCE JAN 1     41.72                     43.18  -1.46    34.72",
-     "suggested": 41.72,
-     "true": 38.0
+     "new": 34.72,
+     "true": 38.0,
+     "line": "SINCE JAN 1     41.72                     43.18  -1.46    34.72"
     },
     {
      "item": "KXLOWTNYC-26NOV14-B36.5",
+     "status": "other_row",
      "value": 34.72,
-     "line": "SINCE JAN 1     41.72                     43.18  -1.46    34.72",
-     "suggested": 41.72,
-     "true": 38.0
+     "new": 34.72,
+     "true": 38.0,
+     "line": "SINCE JAN 1     41.72                     43.18  -1.46    34.72"
+    },
+    {
+     "item": "KXLOWTNYC-26NOV14-B34.5",
+     "status": "other_row",
+     "value": 34.72,
+     "new": 34.72,
+     "true": 38.0,
+     "line": "SINCE JAN 1     41.72                     43.18  -1.46    34.72"
+    },
+    {
+     "item": "KXLOWTNYC-26NOV07-T53",
+     "status": "not_found",
+     "value": 32.0,
+     "new": 32.0,
+     "true": 49.0,
+     "line": null
+    },
+    {
+     "item": "KXLOWTNYC-26NOV07-T46",
+     "status": "not_found",
+     "value": 32.0,
+     "new": 32.0,
+     "true": 49.0,
+     "line": null
+    },
+    {
+     "item": "KXLOWTNYC-26NOV07-B52.5",
+     "status": "not_found",
+     "value": 32.0,
+     "new": 32.0,
+     "true": 49.0,
+     "line": null
+    },
+    {
+     "item": "KXLOWTNYC-26NOV07-B50.5",
+     "status": "not_found",
+     "value": 32.0,
+     "new": 32.0,
+     "true": 49.0,
+     "line": null
+    },
+    {
+     "item": "KXLOWTNYC-26NOV07-B48.5",
+     "status": "not_found",
+     "value": 32.0,
+     "new": 32.0,
+     "true": 49.0,
+     "line": null
+    },
+    {
+     "item": "KXLOWTNYC-26NOV07-B46.5",
+     "status": "not_found",
+     "value": 32.0,
+     "new": 32.0,
+     "true": 49.0,
+     "line": null
+    },
+    {
+     "item": "KXLOWTNYC-26OCT03-T62",
+     "status": "replace",
+     "value": 56.0,
+     "new": 59.0,
+     "true": 59.0,
+     "line": "MINIMUM         59   1159 PM  38    1888  56      3       54"
+    },
+    {
+     "item": "KXLOWTNYC-26OCT03-T55",
+     "status": "replace",
+     "value": 56.0,
+     "new": 59.0,
+     "true": 59.0,
+     "line": "MINIMUM         59   1159 PM  38    1888  56      3       54"
+    },
+    {
+     "item": "KXLOWTNYC-26OCT03-B57.5",
+     "status": "replace",
+     "value": 56.0,
+     "new": 59.0,
+     "true": 59.0,
+     "line": "MINIMUM         59   1159 PM  38    1888  56      3       54"
+    },
+    {
+     "item": "KXLOWTNYC-26OCT03-B61.5",
+     "status": "replace",
+     "value": 56.0,
+     "new": 59.0,
+     "true": 59.0,
+     "line": "MINIMUM         59   1159 PM  38    1888  56      3       54"
+    },
+    {
+     "item": "KXLOWTNYC-26OCT03-B59.5",
+     "status": "replace",
+     "value": 56.0,
+     "new": 59.0,
+     "true": 59.0,
+     "line": "MINIMUM         59   1159 PM  38    1888  56      3       54"
+    },
+    {
+     "item": "KXLOWTNYC-26OCT03-B55.5",
+     "status": "replace",
+     "value": 56.0,
+     "new": 59.0,
+     "true": 59.0,
+     "line": "MINIMUM         59   1159 PM  38    1888  56      3       54"
     }
    ],
+   "replay_mismatch": 0,
+   "correct_before": 130,
+   "correct_after": 132,
+   "correct_layout_parser": 138,
    "acc_before": 0.942,
-   "acc_after": 0.9638,
+   "acc_after": 0.9565,
    "acc_layout_parser": 1.0
   },
   "E4": {
@@ -639,204 +809,34 @@
    "contracts": 710,
    "weather_events": 50,
    "weather_contracts": 300,
-   "wrong_value_events": 8,
-   "flagged": 3,
-   "flagged_wrong_value": 3,
-   "fixed": 1,
-   "false_alarms": 0,
+   "extracted": 50,
+   "wrong_value": 8,
+   "ok": 42,
+   "replace": 1,
+   "other_row": 3,
    "not_found": 4,
    "no_value": 0,
-   "replay_mismatch": 0,
-   "wrong_value_first_on_a_row": 1,
+   "no_row": 0,
+   "missing": 0,
+   "flagged": 8,
+   "flagged_wrong_value": 8,
+   "false_alarms": 0,
+   "ok_wrong_value": 0,
+   "replaced_right": 1,
    "gains_right_value": 0,
    "gains_still_wrong_value": 0,
    "losses": 0,
-   "weather_correct_before": 208,
-   "weather_correct_after": 208,
-   "weather_all_right_before": 11,
-   "weather_all_right_after": 11,
-   "all_right_before": 11,
-   "all_right_after": 11,
-   "correct_before": 296,
-   "correct_after": 296,
-   "examples": [
+   "cases": [
     {
-     "event": "KXHIGHPHIL-26OCT15",
-     "value": 72.0,
-     "line": "MAXIMUM         73  12:12 AM  87    1975  68      5       72",
-     "suggested": 73.0,
-     "true": 73.0
+     "event": "KXHIGHLAX-26OCT28",
+     "status": "not_found",
+     "value": 77.0,
+     "new": 77.0,
+     "true": 75.0,
+     "line": null
     },
     {
-     "event": "KXLOWTNYC-26NOV07",
-     "value": 4.3,
-     "line": "YESTERDAY        0.0           4.3  2012   0.0    0.0      0.0",
-     "suggested": 0.0,
-     "true": 49.0
-    },
-    {
-     "event": "KXLOWTNYC-26NOV14",
-     "value": 34.72,
-     "line": "SINCE JAN 1     41.72                     43.18  -1.46    34.72",
-     "suggested": 41.72,
-     "true": 38.0
-    }
-   ],
-   "acc_before": 0.4169,
-   "acc_after": 0.4169,
-   "weather_acc_before": 0.6933,
-   "weather_acc_after": 0.6933,
-   "pair_after_vs_e1": {
-    "a": "E4_value_check",
-    "b": "E1_direct",
-    "events": 71,
-    "contracts": 710,
-    "diff": -0.1479,
-    "lo": -0.2667,
-    "hi": -0.0266,
-    "a_better": 22,
-    "b_better": 33,
-    "events_e4_better": 22,
-    "events_e1_better": 33
-   }
-  }
- },
- "router": {
-  "C1_vs_C4": {
-   "dev_items": 162,
-   "dev_cells": 13,
-   "default": "C4_spec_code_r",
-   "test_items": 138,
-   "test_events": 20,
-   "methods": {
-    "C1_direct_r": {
-     "acc": 0.7609,
-     "tok": 1146.7899
-    },
-    "C4_spec_code_r": {
-     "acc": 0.942,
-     "tok": 1457.2536
-    }
-   },
-   "router": {
-    "acc": 0.942,
-    "lo": 0.8833,
-    "hi": 0.9861,
-    "tok": 1419.5725,
-    "routed_to": {
-     "C4_spec_code_r": 124,
-     "C1_direct_r": 14
-    }
-   },
-   "oracle_best_per_item": 0.971,
-   "best_single": "C4_spec_code_r",
-   "router_minus_best": {
-    "diff": 0.0,
-    "lo": 0.0,
-    "hi": 0.0,
-    "n": 138
-   },
-   "picks": {
-    "econ|greater|False": "C4_spec_code_r",
-    "econ|greater|True": "C4_spec_code_r",
-    "fin|between|False": "C1_direct_r",
-    "fin|between|True": "C1_direct_r",
-    "fin|greater|False": "C4_spec_code_r",
-    "fin|greater|True": "C4_spec_code_r",
-    "fin|greater_or_equal|False": "C1_direct_r",
-    "weather|between|False": "C4_spec_code_r",
-    "weather|between|True": "C4_spec_code_r",
-    "weather|greater|False": "C4_spec_code_r",
-    "weather|greater|True": "C1_direct_r",
-    "weather|less|False": "C4_spec_code_r",
-    "weather|less|True": "C4_spec_code_r"
-   }
-  },
-  "C1_C2_C4": {
-   "dev_items": 162,
-   "dev_cells": 13,
-   "default": "C4_spec_code_r",
-   "test_items": 138,
-   "test_events": 20,
-   "methods": {
-    "C1_direct_r": {
-     "acc": 0.7609,
-     "tok": 1146.7899
-    },
-    "C2_cot_r": {
-     "acc": 0.7681,
-     "tok": 1263.8406
-    },
-    "C4_spec_code_r": {
-     "acc": 0.942,
-     "tok": 1457.2536
-    }
-   },
-   "router": {
-    "acc": 0.9203,
-    "lo": 0.8623,
-    "hi": 0.9722,
-    "tok": 1334.5362,
-    "routed_to": {
-     "C4_spec_code_r": 71,
-     "C2_cot_r": 53,
-     "C1_direct_r": 14
-    }
-   },
-   "oracle_best_per_item": 0.9783,
-   "best_single": "C4_spec_code_r",
-   "router_minus_best": {
-    "diff": -0.0217,
-    "lo": -0.0533,
-    "hi": 0.0,
-    "n": 138
-   },
-   "picks": {
-    "econ|greater|False": "C2_cot_r",
-    "econ|greater|True": "C4_spec_code_r",
-    "fin|between|False": "C1_direct_r",
-    "fin|between|True": "C1_direct_r",
-    "fin|greater|False": "C2_cot_r",
-    "fin|greater|True": "C2_cot_r",
-    "fin|greater_or_equal|False": "C1_direct_r",
-    "weather|between|False": "C4_spec_code_r",
-    "weather|between|True": "C4_spec_code_r",
-    "weather|greater|False": "C2_cot_r",
-    "weather|greater|True": "C1_direct_r",
-    "weather|less|False": "C4_spec_code_r",
-    "weather|less|True": "C4_spec_code_r"
-   }
-  }
- },
- "hybrid": {
-  "events": 71,
-  "contracts": 710,
-  "covered_events": 55,
-  "covered_contracts": 354,
-  "contracts_with_spec": 480,
-  "by_domain": {
-   "weather": {
-    "events": 50,
-    "contracts": 300,
-    "E1": {
-     "acc": 0.6633,
-     "all_right": 6,
-     "coherent": 32,
-     "invalid": 5
-    },
-    "E4": {
-     "acc": 0.6933,
-     "all_right": 11,
-     "coherent": 15,
-     "invalid": 13
-    },
-    "hybrid": {
-     "acc": 0.9533,
-     "all_right": 43,
-     "coherent": 50,
-     "invalid": 0
-    },
-    "hybrid_value_c
+     "
 ```
 
 ### events (test)
@@ -1327,22 +1327,28 @@
   "C4": {
    "items": 138,
    "weather_items": 78,
+   "extracted": 78,
    "wrong_value": 0,
-   "flagged": 0,
-   "flagged_wrong_value": 0,
-   "fixed": 0,
-   "false_alarms": 0,
+   "ok": 78,
+   "replace": 0,
+   "other_row": 0,
    "not_found": 0,
    "no_value": 0,
-   "replay_mismatch": 0,
-   "wrong_value_first_on_a_row": 0,
+   "no_row": 0,
+   "missing": 0,
+   "flagged": 0,
+   "flagged_wrong_value": 0,
+   "false_alarms": 0,
+   "ok_wrong_value": 0,
+   "replaced_right": 0,
    "gains_right_value": 0,
    "gains_still_wrong_value": 0,
    "losses": 0,
+   "cases": [],
+   "replay_mismatch": 0,
    "correct_before": 138,
    "correct_after": 138,
    "correct_layout_parser": 138,
-   "examples": [],
    "acc_before": 1.0,
    "acc_after": 1.0,
    "acc_layout_parser": 1.0
@@ -1352,18 +1358,25 @@
    "contracts": 970,
    "weather_events": 50,
    "weather_contracts": 300,
-   "wrong_value_events": 0,
-   "flagged": 0,
-   "flagged_wrong_value": 0,
-   "fixed": 0,
-   "false_alarms": 0,
+   "extracted": 50,
+   "wrong_value": 0,
+   "ok": 50,
+   "replace": 0,
+   "other_row": 0,
    "not_found": 0,
    "no_value": 0,
-   "replay_mismatch": 0,
-   "wrong_value_first_on_a_row": 0,
+   "no_row": 0,
+   "missing": 0,
+   "flagged": 0,
+   "flagged_wrong_value": 0,
+   "false_alarms": 0,
+   "ok_wrong_value": 0,
+   "replaced_right": 0,
    "gains_right_value": 0,
    "gains_still_wrong_value": 0,
    "losses": 0,
+   "cases": [],
+   "replay_mismatch": 0,
    "weather_correct_before": 300,
    "weather_correct_after": 300,
    "weather_all_right_before": 50,
@@ -1372,7 +1385,6 @@
    "all_right_after": 75,
    "correct_before": 970,
    "correct_after": 970,
-   "examples": [],
    "acc_before": 1.0,
    "acc_after": 1.0,
    "weather_acc_before": 1.0,
@@ -1392,7 +1404,8 @@
    }
   }
  },
- "router": null
+ "router": null,
+ "stale": false
 }
 ```
 
@@ -1968,22 +1981,28 @@
   "C4": {
    "items": 138,
    "weather_items": 78,
-   "wrong_value": 1,
-   "flagged": 0,
-   "flagged_wrong_value": 0,
-   "fixed": 0,
-   "false_alarms": 0,
+   "extracted": 77,
+   "wrong_value": 0,
+   "ok": 77,
+   "replace": 0,
+   "other_row": 0,
    "not_found": 0,
    "no_value": 1,
-   "replay_mismatch": 0,
-   "wrong_value_first_on_a_row": 0,
+   "no_row": 0,
+   "missing": 0,
+   "flagged": 0,
+   "flagged_wrong_value": 0,
+   "false_alarms": 0,
+   "ok_wrong_value": 0,
+   "replaced_right": 0,
    "gains_right_value": 0,
    "gains_still_wrong_value": 0,
    "losses": 0,
+   "cases": [],
+   "replay_mismatch": 0,
    "correct_before": 137,
    "correct_after": 137,
    "correct_layout_parser": 138,
-   "examples": [],
    "acc_before": 0.9928,
    "acc_after": 0.9928,
    "acc_layout_parser": 1.0
@@ -1993,18 +2012,58 @@
    "contracts": 970,
    "weather_events": 50,
    "weather_contracts": 300,
-   "wrong_value_events": 4,
-   "flagged": 4,
-   "flagged_wrong_value": 4,
-   "fixed": 4,
-   "false_alarms": 0,
+   "extracted": 50,
+   "wrong_value": 4,
+   "ok": 46,
+   "replace": 4,
+   "other_row": 0,
    "not_found": 0,
    "no_value": 0,
-   "replay_mismatch": 0,
-   "wrong_value_first_on_a_row": 0,
+   "no_row": 0,
+   "missing": 0,
+   "flagged": 4,
+   "flagged_wrong_value": 4,
+   "false_alarms": 0,
+   "ok_wrong_value": 0,
+   "replaced_right": 4,
    "gains_right_value": 8,
    "gains_still_wrong_value": 0,
    "losses": 0,
+   "cases": [
+    {
+     "event": "KXHIGHAUS-26NOV11",
+     "status": "replace",
+     "value": 87.0,
+     "new": 75.0,
+     "true": 75.0,
+     "line": "MAXIMUM         75   5:11 PM  87    2015  73      2       75"
+    },
+    {
+     "event": "KXHIGHLAX-26NOV02",
+     "status": "replace",
+     "value": 96.0,
+     "new": 73.0,
+     "true": 73.0,
+     "line": "MAXIMUM         73   3:00 PM  96    1997  73      0       67"
+    },
+    {
+     "event": "KXHIGHLAX-26OCT30",
+     "status": "replace",
+     "value": 92.0,
+     "new": 72.0,
+     "true": 72.0,
+     "line": "MAXIMUM         72   1:41 PM  92    1962  74     -2       84"
+    },
+    {
+     "event": "KXHIGHPHIL-26OCT18",
+     "status": "replace",
+     "value": 85.0,
+     "new": 61.0,
+     "true": 61.0,
+     "line": "MAXIMUM         61   3:56 PM  85    1908  66     -5       72"
+    }
+   ],
+   "replay_mismatch": 0,
    "weather_correct_before": 292,
    "weather_correct_after": 300,
    "weather_all_right_before": 46,
@@ -2013,36 +2072,6 @@
    "all_right_after": 75,
    "correct_before": 962,
    "correct_after": 970,
-   "examples": [
-    {
-     "event": "KXHIGHAUS-26NOV11",
-     "value": 87.0,
-     "line": "MAXIMUM         75   5:11 PM  87    2015  73      2       75",
-     "suggested": 75.0,
-     "true": 75.0
-    },
-    {
-     "event": "KXHIGHLAX-26NOV02",
-     "value": 96.0,
-     "line": "MAXIMUM         73   3:00 PM  96    1997  73      0       67",
-     "suggested": 73.0,
-     "true": 73.0
-    },
-    {
-     "event": "KXHIGHLAX-26OCT30",
-     "value": 92.0,
-     "line": "MAXIMUM         72   1:41 PM  92    1962  74     -2       84",
-     "suggested": 72.0,
-     "true": 72.0
-    },
-    {
-     "event": "KXHIGHPHIL-26OCT18",
-     "value": 85.0,
-     "line": "MAXIMUM         61   3:56 PM  85    1908  66     -5       72",
-     "suggested": 61.0,
-     "true": 61.0
-    }
-   ],
    "acc_before": 0.9918,
    "acc_after": 1.0,
    "weather_acc_before": 0.9733,
@@ -2090,8 +2119,8 @@
     }
    },
    "oracle_best_per_item": 1.0,
-   "best_single": "C4_spec_code_r",
-   "router_minus_best": {
+   "best_single_on_test": "C4_spec_code_r",
+   "router_minus_default": {
     "diff": 0.0,
     "lo": 0.0,
     "hi": 0.0,
@@ -2106,7 +2135,8 @@
     "weather|less|True": "C4_spec_code_r"
    }
   }
- }
+ },
+ "stale": false
 }
 ```
 
@@ -2586,22 +2616,28 @@
   "C4": {
    "items": 504,
    "weather_items": 300,
+   "extracted": 300,
    "wrong_value": 0,
-   "flagged": 0,
-   "flagged_wrong_value": 0,
-   "fixed": 0,
-   "false_alarms": 0,
+   "ok": 300,
+   "replace": 0,
+   "other_row": 0,
    "not_found": 0,
    "no_value": 0,
-   "replay_mismatch": 0,
-   "wrong_value_first_on_a_row": 0,
+   "no_row": 0,
+   "missing": 0,
+   "flagged": 0,
+   "flagged_wrong_value": 0,
+   "false_alarms": 0,
+   "ok_wrong_value": 0,
+   "replaced_right": 0,
    "gains_right_value": 0,
    "gains_still_wrong_value": 0,
    "losses": 0,
+   "cases": [],
+   "replay_mismatch": 0,
    "correct_before": 504,
    "correct_after": 504,
    "correct_layout_parser": 504,
-   "examples": [],
    "acc_before": 1.0,
    "acc_after": 1.0,
    "acc_layout_parser": 1.0
@@ -2611,18 +2647,25 @@
    "contracts": 970,
    "weather_events": 50,
    "weather_contracts": 300,
-   "wrong_value_events": 0,
-   "flagged": 0,
-   "flagged_wrong_value": 0,
-   "fixed": 0,
-   "false_alarms": 0,
+   "extracted": 50,
+   "wrong_value": 0,
+   "ok": 50,
+   "replace": 0,
+   "other_row": 0,
    "not_found": 0,
    "no_value": 0,
-   "replay_mismatch": 0,
-   "wrong_value_first_on_a_row": 0,
+   "no_row": 0,
+   "missing": 0,
+   "flagged": 0,
+   "flagged_wrong_value": 0,
+   "false_alarms": 0,
+   "ok_wrong_value": 0,
+   "replaced_right": 0,
    "gains_right_value": 0,
    "gains_still_wrong_value": 0,
    "losses": 0,
+   "cases": [],
+   "replay_mismatch": 0,
    "weather_correct_before": 300,
    "weather_correct_after": 300,
    "weather_all_right_before": 50,
@@ -2631,7 +2674,6 @@
    "all_right_after": 75,
    "correct_before": 970,
    "correct_after": 970,
-   "examples": [],
    "acc_before": 1.0,
    "acc_after": 1.0,
    "weather_acc_before": 1.0,
@@ -2678,8 +2720,8 @@
     }
    },
    "oracle_best_per_item": 1.0,
-   "best_single": "C1_direct_r",
-   "router_minus_best": {
+   "best_single_on_test": "C1_direct_r",
+   "router_minus_default": {
     "diff": 0.0,
     "lo": 0.0,
     "hi": 0.0,
@@ -2701,7 +2743,8 @@
     "weather|less|True": "C1_direct_r"
    }
   }
- }
+ },
+ "stale": false
 }
 ```
 

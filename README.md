@@ -72,19 +72,20 @@ the departure field of the 6 items of one Denver day, and no reported number.
 
 **Fixes tested on the saved outputs (Dec 3, no API calls).** `src/cache_fixes.py` re-scores the saved test outputs
 with three items of the report's future work and writes `results/final/fixes.json` (merged into `numbers.json` under
-`<model>/fixes`; no earlier number changes). Report: Section 10 and Table 7.
-- Value check in code (`methods.value_check`): on an NWS report row the observed value comes first, so a value found
-  only later on a row (record, normal) is flagged and replaced by the row's first number (a day after a month, as in
-  "SINCE JAN 1", is part of the label). 18 of 733 extracted weather values flagged, all wrong; the new value is right
-  for 11. gpt-oss 20B E4 goes from 99.2% to 100.0% (all 75 events), ALLaM 2 7B C4 from 94.2% to 96.4% (one of its 3
-  gains is luck: the new value is still wrong but outside the contract's range). The check cannot see 18 of ALLaM's
-  32 wrong values (not in the report, or the first number of another row).
+`<model>/fixes`, with a `stale` flag if the test items or events change; no earlier number changes). Report: Section 10 and Table 7.
+- Value check in code (`methods.value_check`): the contract names its NWS report row (MAXIMUM for a high, MINIMUM for a
+  low), and on that row the observed value comes first. A value later on that row (time, record, normal, departure,
+  last year) is replaced by the row's first number; a value from another row, or not in the report, is flagged for a
+  person and kept. Of 733 extracted weather values 36 are wrong: all 36 are flagged (no false alarm), 11 are replaced,
+  all correctly, and 25 go to a person. gpt-oss 20B E4 goes from 99.2% to 100.0% (all 75 events), ALLaM 2 7B C4 from
+  94.2% to 95.7%. On this source the check cannot err (the row's first number is the settled value on every study
+  report); a parser that always uses it reads every value but needs new code for each source.
 - One spec per call, one value per event (ALLaM 2 7B): each contract's saved C4 spec applied to E4's value. Weather
   events 69.3% -> 95.3% (+26.0 points [+19.7, +32.0]); 43 of 50 events fully right instead of 11.
 - Router learned on dev (one method per cell of domain, rule type and nearness): C1 or C4 ties always-C4; adding C2
   loses 2.2 points. 162 dev items are too few.
 
-**Tests and CI.** `pip install pytest==9.2.0 && python3 -m pytest -q` (13 tests, scripted model replies, about 1 s). `.github/workflows/ci.yml` runs
+**Tests and CI.** `pip install pytest==9.2.0 && python3 -m pytest -q` (15 tests, scripted model replies, about 1 s). `.github/workflows/ci.yml` runs
 the tests and `selftest.py`, rebuilds every number from the committed outputs with no API key, and fails if
 `results/final/` differs from the committed files.
 

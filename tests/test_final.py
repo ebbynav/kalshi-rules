@@ -73,58 +73,103 @@ def test_e4_spec_lines_with_unit_marks():
 
 # value check ----------------------------------------------------------------------------------------------------------
 
-REPORT = """CLIMATE SUMMARY FOR NOVEMBER 11 2026
+REPORT = """...THE AUSTIN BERGSTROM CLIMATE SUMMARY FOR NOVEMBER 11 2026...
 TEMPERATURE (F)
  YESTERDAY
   MAXIMUM         75   5:11 PM  87    2015  73      2       75
   MINIMUM         49   1151 PM  30    1879  56     -7       52
-  AVERAGE         62                      65     -3       64
+  AVERAGE         68                        68      0       74
 PRECIPITATION (IN)
-  YESTERDAY        0.00          1.87  1990   0.08  -0.08     0.00"""
+  YESTERDAY        0.00          1.87  1990   0.08  -0.08     0.00
+  SINCE JAN 1     41.72                     43.18  -1.46    34.72"""
 
-def test_value_check_flags_record_and_normal():
-    assert value_check(REPORT, 75)["status"] == "ok"
-    c = value_check(REPORT, 87)  # the record high (gpt-oss 20B, KXHIGHAUS-26NOV11)
-    assert c["status"] == "flagged" and c["suggested"] == 75.0
-    assert checked_value(REPORT, 56)[0] == 49.0  # the normal low
-    assert value_check(REPORT, 1151)["status"] == "flagged"  # a time without a colon is not first
-    assert value_check(REPORT, 999)["status"] == "not_found"
-    assert value_check(REPORT, None)["status"] == "no_value"
+def test_value_check_on_the_contracts_row():
+    assert value_check(REPORT, 75, "MAXIMUM")["status"] == "ok"
+    c = value_check(REPORT, 87, "MAXIMUM")  # the record high (gpt-oss 20B, KXHIGHAUS-26NOV11)
+    assert c["status"] == "replace" and c["suggested"] == 75.0 and c["line"].startswith("MAXIMUM")
+    assert checked_value(REPORT, 56, "MINIMUM")[0] == 49.0  # the normal low
+    assert checked_value(REPORT, -7, "MINIMUM")[0] == 49.0  # a negative departure
+    assert value_check(REPORT, 1151, "MINIMUM")["status"] == "replace"  # a time without a colon is not first
+    assert value_check(REPORT, 49, "MINIMUM")["status"] == "ok"
+    assert value_check(REPORT, None, "MAXIMUM")["status"] == "no_value"
 
-def test_value_check_skips_day_numbers_in_labels():
-    # ALLaM 2 7B, KXLOWTNYC-26NOV14: it returned last year's rainfall since Jan 1; "1" is part of the label
-    c = value_check("  SINCE JAN 1     41.72                     43.18  -1.46    34.72", 34.72)
-    assert c["status"] == "flagged" and c["suggested"] == 41.72
-    assert value_check("NOVEMBER 15 2026......SUNRISE   645 AM", 2026)["status"] == "not_found"
+def test_value_check_other_rows_are_flagged_not_replaced():
+    # ALLaM 2 7B read rainfall (KXHIGHAUS-26OCT20) and last year's rain since Jan 1 (KXLOWTNYC-26NOV14)
+    for v, row in ((0.0, "MAXIMUM"), (34.72, "MINIMUM"), (75, "MINIMUM"), (49, "MAXIMUM")):
+        new, c = checked_value(REPORT, v, row)
+        assert c["status"] == "other_row" and new == v, (v, row, c)
+    assert value_check(REPORT, 0.0, "MAXIMUM")["line"].startswith("YESTERDAY        0.00")  # the row it came from
+    assert value_check(REPORT, 999, "MAXIMUM")["status"] == "not_found"
+    assert value_check(REPORT, 11, "MAXIMUM")["status"] == "not_found"  # "5:11" is a time, "NOVEMBER 11" a date
+    assert value_check(REPORT, 1, "MINIMUM")["status"] == "not_found"  # "SINCE JAN 1" is a label
 
-def test_value_check_record_mark_and_missing():
-    assert value_check("  MAXIMUM         87R  207 PM   87    1975  70     17       64", 87)["status"] == "ok"
-    assert value_check("  MAXIMUM         MM   48       70    1938  71     MM       60", 48)["status"] == "ok"
+def test_value_check_record_mark_missing_and_other_text():
+    assert value_check("  MAXIMUM         87R  207 PM   87    1975  70     17       64", 87, "MAXIMUM")["status"] == "ok"
+    assert value_check("  MAXIMUM         MM   MM       80    1963  71     MM       60", 80, "MAXIMUM")["status"] == "missing"
+    assert value_check("Official reading: the maximum temperature on 2026-10-22 was 72°F.", 72, "MAXIMUM")["status"] == "no_row"
+
+def test_tally_counts_only_right_replacements():
+    import cache_fixes
+    out = cache_fixes.counters()
+    cache_fixes.tally(out, {"status": "replace", "suggested": 5.0, "line": "MAXIMUM 5 7"}, 7.0, 6.0, 5.0, {"item": "x"})
+    cache_fixes.tally(out, {"status": "replace", "suggested": 6.0, "line": "MAXIMUM 6 7"}, 7.0, 6.0, 6.0, {"item": "y"})
+    cache_fixes.tally(out, {"status": "ok", "line": "MAXIMUM 6"}, 6.0, 6.0, 6.0, {"item": "z"})
+    assert (out["flagged"], out["replace"], out["replaced_right"], out["false_alarms"], out["ok"]) == (2, 2, 1, 0, 1)
+    cache_fixes.gains(out, [False, True, False], [True, False, False], 5.0, 6.0)
+    assert (out["gains_right_value"], out["gains_still_wrong_value"], out["losses"]) == (0, 1, 1)
 
 def test_value_check_on_saved_gpt_oss_events():
     import cache_fixes, run_events
     evs = {e["event"]: e for e in run_events.events("test", ["weather"])}
     out = cache_fixes.e4_value_check("openai/gpt-oss-20b", evs)
     assert out["replay_mismatch"] == 0
-    assert (out["flagged"], out["fixed"], out["false_alarms"]) == (4, 4, 0)
+    assert (out["flagged"], out["replace"], out["replaced_right"], out["false_alarms"]) == (4, 4, 4, 0)
     assert out["weather_correct_after"] == out["weather_contracts"] == 300
 
 # client ---------------------------------------------------------------------------------------------------------------
 
-def test_auth_error_is_not_retried(tmp_path, monkeypatch):
+def api_error(cls, status, text):
+    return cls(text, response=httpx.Response(status, request=httpx.Request("POST", "https://x")), body=None)
+
+def reply(text):
+    from types import SimpleNamespace as NS
+    return NS(choices=[NS(message=NS(content=text))], usage=NS(prompt_tokens=3, completion_tokens=2, total_tokens=5))
+
+def client(tmp_path, monkeypatch, create, **kw):
+    c = LLM("qwen/qwen3.8-27b", cache_path=tmp_path / "cache.jsonl", **kw)
+    monkeypatch.setattr(c.client.chat.completions, "create", create)
+    return c
+
+def test_auth_errors_are_not_retried(tmp_path, monkeypatch):
+    monkeypatch.setattr(llm_mod.time, "sleep", lambda s: pytest.fail("this error must not be retried"))
+    for err in (api_error(openai.AuthenticationError, 401, "bad key"),
+                api_error(openai.BadRequestError, 400, "API key not valid. Please pass a valid API key.")):
+        calls = []
+        def create(**kw):
+            calls.append(kw)
+            raise err
+        with pytest.raises(type(err)):
+            client(tmp_path, monkeypatch, create).chat([{"role": "user", "content": "hi"}], max_tokens=5)
+        assert len(calls) == 1
+
+def test_other_bad_requests_retry(tmp_path, monkeypatch):
+    monkeypatch.setattr(llm_mod.time, "sleep", lambda s: None)
     calls = []
     def create(**kw):
         calls.append(kw)
-        raise openai.AuthenticationError("bad key", response=httpx.Response(401, request=httpx.Request("POST", "https://x")),
-                                         body=None)
-    c = LLM("qwen/qwen3.8-27b", cache_path=tmp_path / "cache.jsonl")
-    monkeypatch.setattr(c.client.chat.completions, "create", create)
-    monkeypatch.setattr(llm_mod.time, "sleep", lambda s: pytest.fail("a 401 must not be retried"))
-    with pytest.raises(openai.AuthenticationError):
-        c.chat([{"role": "user", "content": "hi"}], max_tokens=5)
-    assert len(calls) == 1
+        if len(calls) == 1:
+            raise api_error(openai.BadRequestError, 400, "tool_use_failed")
+        return reply("ok")
+    r = client(tmp_path, monkeypatch, create).chat([{"role": "user", "content": "hi"}], max_tokens=5)
+    assert r["text"] == "ok" and len(calls) == 2
 
-def test_cache_only_client(tmp_path):
-    c = LLM("qwen/qwen3.8-27b", cache_path=tmp_path / "cache.jsonl", cache_only=True)
+def test_cache_only_client(tmp_path, monkeypatch):
+    msgs = [{"role": "user", "content": "hi"}]
+    client(tmp_path, monkeypatch, lambda **kw: reply("cached answer")).chat(msgs, max_tokens=5)  # fills the cache
+    def no_call(**kw):
+        pytest.fail("a cache-only client must not call the API")
+    c = client(tmp_path, monkeypatch, no_call, cache_only=True)
+    r = c.chat(msgs, max_tokens=5)
+    assert r["text"] == "cached answer" and r["cached"]
     with pytest.raises(CacheMiss):
         c.chat([{"role": "user", "content": "not cached"}], max_tokens=5)

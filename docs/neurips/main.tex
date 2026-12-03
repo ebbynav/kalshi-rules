@@ -65,6 +65,7 @@ Our contributions: (1)~a set of 666 real Kalshi markets whose labels reproduce K
 PAL~\citep{gao2023pal} and Program of Thoughts~\citep{chen2023pot} let the model write a program and let an interpreter compute the answer. Logic-LM~\citep{pan2023logiclm} translates a problem into a symbolic form and calls a solver. We apply this idea to contract rules and measure where it helps on a real task. The free-text alternatives are chain of thought~\citep{wei2022cot} and self-consistency~\citep{wang2023sc}. \citet{wu2024reasoning} show that models often recite memorized patterns instead of following changed rules, which motivated our first plan of edited contracts; the instructor pointed out that such data is artificial, so we use real markets only. \citet{tam2024speak} find that format restrictions change model accuracy; our Milestone~3 failures were format failures. For prediction markets, \citet{kota2026oracle} resolves KalshiBench questions with retrieval and reports 83.43\% for confidence-weighted voting over several models, 1.01 points above the best single model, while deliberation among agents lowers accuracy to about 76\%. \citet{bosse2026automating} resolve generated forecasting questions at about 95\%, and \citet{nel2025kalshibench} study calibration on Kalshi questions. These scores mix finding evidence with applying the rule. We fix the evidence to the official source, so our errors come from reading the rule, reading the value, or comparing.
 
 \section{Task, data and success criteria}
+\label{sec:data}
 
 \paragraph{Task.} Input: the rules and YES label of a contract, and the evidence document. Output: YES or NO; the structured methods also output a trace (spec and extracted value) that a person can check.
 
@@ -269,8 +270,8 @@ A real resolver settles all contracts of an event, and the S\&P 500 hourly event
     \toprule
     Fix & Model, set, compared with & Before & After & Difference or count \\
     \midrule
-    Value check in code & gpt-oss 20B, E4, 75 events & 99.2 (71) & 100.0 (75) & 4 of 4 replacements right \\
-     & ALLaM 2 7B, C4, 138 items & 94.2 & 96.4 & 6 of 11 replacements right \\
+    Value check in code & gpt-oss 20B, E4, 75 events & 99.2 (71) & 100.0 (75) & 4 flagged, 4 replaced \\
+     & ALLaM 2 7B, C4, 138 items & 94.2 & 95.7 & 24 flagged, 6 replaced \\
     One spec per call, & ALLaM 2 7B, 50 weather events, E4 & 69.3 (11) & 95.3 (43) & \ci{+26.0}{+19.7}{+32.0} \\
     one value per event & \quad same events, E1 & 66.3 (6) & 95.3 (43) & \ci{+29.0}{+23.0}{+35.7} \\
     Router on dev, C1/C2/C4 & ALLaM 2 7B, 138 items, C4 & 94.2 & 92.0 & \ci{-2.2}{-5.3}{0.0} \\
@@ -278,7 +279,7 @@ A real resolver settles all contracts of an event, and the S\&P 500 hourly event
   \end{tabular}
 \end{table}
 
-\paragraph{Value check.} On each NWS report row the observed value comes first, then the time, record, normal, departure and last year's value. A check in code flags a value that sits on a row but not first and uses that row's first number (Table~\ref{tab:fixes}). Of 733 extracted weather values it flags 18, all wrong; the new value is right for 11, including all 4 gpt-oss record highs. One of ALLaM's 3 C4 gains is luck: the new value (rain since Jan 1) is still wrong but outside the contract's range. The check cannot see 18 of ALLaM's 32 wrong values: 11 are not in the report and 7 are the first number of another row. A parser for this one layout reads every value (ALLaM C4: 100.0\%) but fits one source only.
+\paragraph{Value check.} The contract names its report row (MAXIMUM for a high, MINIMUM for a low); on that row the observed value comes first, then the time, record, normal, departure and last year's value. A check in code replaces a value found later on that row with the row's first number and flags a value from another row, or not in the report, for a person (Table~\ref{tab:fixes}). Of 733 extracted weather values 36 are wrong, and it flags all 36 and no right value. It replaces 11, all correctly (all 4 gpt-oss record highs), and sends 25 to a person: ALLaM read rainfall, snowfall or a number not in the report. It cannot err here because the row's first number is the settled value on every study report (Section~\ref{sec:data}); a parser that always uses it gets 100.0\% but needs new code for each source.
 
 \paragraph{One spec per call, one value per event.} For ALLaM, each contract's single-contract C4 spec (the same prompt a live run sends, so the same cached reply) applied to E4's one value per event gets 95.3\% of contracts on the 50 weather events, all coherent, and every contract of the 5 economics events whose contracts all have a saved spec (E4: 25.9\%). Its whole-event failure (Section~\ref{sec:events}) came from writing many specs in one answer, not from the idea.
 

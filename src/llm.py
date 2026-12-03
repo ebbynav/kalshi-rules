@@ -69,9 +69,9 @@ def provider(model=""):
         return "gemini"
     return os.environ.get("LLM_PROVIDER", "groq").lower()
 
-# A wrong or missing key, a model the account cannot use, or a malformed request fails the same way every time:
-# raise at once instead of retrying (before Dec 3 a 401 was retried 40 times, about half an hour).
-NO_RETRY = (AuthenticationError, PermissionDeniedError, NotFoundError, BadRequestError)
+# A wrong or missing key, no access, or an unknown model fails the same way every time: raise at once instead of
+# retrying (before Dec 3 a 401 was retried 40 times, about 20 minutes). Other errors, 400 included, retry as before.
+NO_RETRY = (AuthenticationError, PermissionDeniedError, NotFoundError)
 
 class CacheMiss(RuntimeError):
     """A cache-only client was asked for a call that is not in the cache."""
@@ -152,6 +152,8 @@ class LLM:
                 raise
             except (RateLimitError, APIError) as e:
                 msg = str(e)
+                if isinstance(e, BadRequestError) and ("api key" in msg.lower() or "api_key" in msg.lower()):
+                    raise  # the Gemini API answers a wrong key with 400 ("API key not valid"); other 400s retry as before
                 if os.environ.get("LLM_LOG_LIMITS") == "1":  # print the provider's limit message (it names the quota)
                     print(f"  [{self.model}] {type(e).__name__}: {msg[:600]}", flush=True)
                 daily = "per day" in msg or "(TPD)" in msg or "(RPD)" in msg or "PerDay" in msg

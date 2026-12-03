@@ -45,16 +45,21 @@ def apply(spec, value):
     v = evaluate_spec(spec, value) if isinstance(spec, dict) and not spec_problem(spec) else "INVALID"
     return v if v in ("YES", "NO") else "INVALID"
 
-def show_check(ev, value):
-    """The value check in code, for NWS reports: the observed value is the first number on its row."""
-    c = value_check(ev, value)
+def show_check(ev, value, measure):
+    """The value check in code, for NWS reports: on the row the contract names (MAXIMUM or MINIMUM) the observed value
+    comes first. The verdicts shown above use the model's value; the caller shows what the checked value would give."""
+    row = measure.upper()
+    c = value_check(ev, value, row)
     if c["status"] == "ok":
-        st.success(f"Value check: {value:g} is the first number on its row: `{c['line']}`")
-    elif c["status"] == "flagged":
-        st.warning(f"Value check: {value:g} is not the first number on its row (a record, normal or past value). "
-                   f"Code uses **{c['suggested']:g}** instead: `{c['line']}`")
+        st.success(f"Value check: {value:g} is the first number on the {row} row: `{c['line']}`")
+    elif c["status"] == "replace":
+        st.warning(f"Value check: {value:g} is on the {row} row but not first (a time, record, normal, departure or "
+                   f"last year's value). The check would use **{c['suggested']:g}**: `{c['line']}`")
+    elif c["status"] == "other_row":
+        st.warning(f"Value check: {value:g} is not on the {row} row; it comes from another row, so the check flags it "
+                   f"for a person: `{c['line']}`")
     elif c["status"] == "not_found":
-        st.warning(f"Value check: {value:g} does not appear in the report.")
+        st.warning(f"Value check: {value:g} is not in the report; the check flags it for a person.")
     return c
 
 def client(model):
@@ -79,8 +84,8 @@ with st.sidebar:
     if mode != "Saved run" and not has_key(model):
         st.info(f"No {PROVIDERS[provider(model)][1]} found: Live replays calls from the cache only (no API calls).")
     if mode != "Saved run" and model.startswith("gemma"):
-        st.caption("Gemma's single-contract runs used a 2,048-token limit and Live uses 8,192, so they are not in "
-                   "the cache; use Saved run for Gemma's single contracts.")
+        st.caption("Gemma's single-contract C1 and C4 runs used a 2,048-token limit and Live uses 8,192, so Live does "
+                   "not find them in the cache (C2 replays); use Saved run for Gemma's single contracts.")
 
 tab1, tab2, tab3 = st.tabs(["One contract", "Whole event", "Results"])
 
@@ -115,7 +120,10 @@ def one_contract():
     with right:
         st.subheader("Gold")
         st.json({"settled value": it["value"], "outcome": gold, "gold spec": gold_spec(it)})
-        go = mode == "Saved run" or st.button("Run the 3 methods")
+        # a Live run stays on screen when the page reruns (for example after a what-if edit) until the item changes
+        if mode != "Saved run" and st.button("Run the 3 methods"):
+            st.session_state["ran"] = ("item", model, item_id)
+        go = mode == "Saved run" or st.session_state.get("ran") == ("item", model, item_id)
         if go:
             llm = None if mode == "Saved run" else client(model)
             for label, m in ITEM_METHODS.items():
@@ -135,9 +143,12 @@ def one_contract():
                     st.json({"spec written by the model": r.get("spec"), "value extracted by the model": mv,
                              "source line": r.get("quote")})
                     st.caption("Python applies the spec to the value. The model never compares numbers.")
-                    if it["domain"] == "weather" and mv is not None and ev:
-                        show_check(ev, mv)
                     spec = r.get("spec")
+                    if it["domain"] == "weather" and mv is not None and ev:
+                        c = show_check(ev, mv, it["measure"])
+                        if c["status"] == "replace" and isinstance(spec, dict) and not spec_problem(spec):
+                            st.markdown(f"With the checked value {c['suggested']:g}, Python says "
+                                        f"{mark(apply(spec, c['suggested']), gold)}")
                     if isinstance(spec, dict) and not spec_problem(spec):
                         w = st.number_input("What if the value were…", value=float(mv if mv is not None else it["value"]),
                                             step=1.0, key=f"whatif-{model}-{item_id}")
@@ -164,7 +175,9 @@ def whole_event():
     st.markdown(f"**{cs[0]['title']}** and {len(cs) - 1} sibling contracts. Settled value: **{cs[0]['value']}**")
     with st.expander("Evidence"):
         st.code(e["evidence"], language=None)
-    go = mode == "Saved run" or st.button("Run E1 and E4 on the whole event")
+    if mode != "Saved run" and st.button("Run E1 and E4 on the whole event"):
+        st.session_state["ran"] = ("event", model, event)
+    go = mode == "Saved run" or st.session_state.get("ran") == ("event", model, event)
     if go:
         llm = None if mode == "Saved run" else client(model)
         res = {}
@@ -198,7 +211,11 @@ def whole_event():
         v4 = res["E4_spec_code"].get("value")
         st.markdown(f"E4 extracted value: **{v4}** (quantity: {res['E4_spec_code'].get('quantity', '')})")
         if e["domain"] == "weather" and v4 is not None:
-            show_check(e["evidence"], v4)
+            c = show_check(e["evidence"], v4, cs[0]["measure"])
+            if c["status"] == "replace":
+                specs = res["E4_spec_code"].get("specs") or {}
+                n_ok = sum(apply(specs.get(cid(i)), c["suggested"]) == g for i, g in enumerate(gold))
+                st.markdown(f"With the checked value {c['suggested']:g}, E4's specs get **{n_ok} of {len(cs)}** right.")
         wrong = tab[(tab[list(cols)].ne(tab.gold, axis=0)).any(axis=1)]
         st.markdown(f"Contracts where a method is wrong: {len(wrong)}")
         st.dataframe(tab.style.apply(lambda r: ["background-color: #f6d5d5" if (c in cols and r[c] != r["gold"]) else "" for c in r.index], axis=1),
@@ -229,8 +246,10 @@ def results():
         f = r.get("fixes") or {}
         for unit, x in ((f.get("value_check") or {}).items()):
             if x:
-                rows.append({"model": name, "method": unit, "accuracy before": x["acc_before"], "accuracy after": x["acc_after"],
-                             "values flagged": x["flagged"], "wrong values fixed": x["fixed"], "false alarms": x["false_alarms"]})
+                rows.append({"model": name, "method": unit, "weather values": x["extracted"], "wrong": x["wrong_value"],
+                             "flagged": x["flagged"], "replaced (right)": f"{x['replace']} ({x['replaced_right']})",
+                             "to a person": x["other_row"] + x["not_found"], "false alarms": x["false_alarms"],
+                             "accuracy before": x["acc_before"], "accuracy after": x["acc_after"]})
         for lab, b in ((f.get("hybrid") or {}).get("by_domain") or {}).items():
             hyb.append({"model": name, "events": f"{lab} ({b['events']})", "contracts": b["contracts"],
                         **{f"{k} accuracy": b[k]["acc"] for k in ("E1", "E4", "hybrid")},

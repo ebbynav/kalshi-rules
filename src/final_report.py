@@ -426,7 +426,15 @@ def main():
         if fp.exists():  # src/cache_fixes.py: value check, hybrid and router, tested on the saved outputs (no API calls)
             F = json.loads(fp.read_text()).get(model)
             if F:
-                r["fixes"] = {k: v for k, v in F.items() if k != "name"}
+                # stale if the report's test items or events changed after the check ran; rerun src/cache_fixes.py
+                vc = F.get("value_check") or {}
+                c4n = ((r.get("test") or {}).get("methods") or {}).get("C4_spec_code_r", {}).get("n")
+                e4n = get_shared(r)
+                stale = (c4n is not None and (vc.get("C4") or {}).get("items") != c4n) or \
+                        (e4n is not None and vc.get("E4") is not None and vc["E4"].get("events") != e4n)
+                r["fixes"] = {**{k: v for k, v in F.items() if k != "name"}, "stale": bool(stale)}
+                if stale:
+                    print(f"WARNING {name}: results/final/fixes.json is stale; rerun src/cache_fixes.py")
         r["thinking"] = thinking(model)
         res[name] = r
     out = ROOT / "results" / "final"
