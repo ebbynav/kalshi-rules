@@ -134,8 +134,10 @@ def evaluate_spec(spec, value):
 # last year 68. Times ("5:11", "1151 PM" is not first) and "MM" (missing) are not read as values; "87R" is 87.
 NUM_TOKEN = re.compile(r"(?<![\w.:/])(-?\d+(?:\.\d+)?)R?(?![\w.:/])")
 
+# a day after a month name is part of a label or a date ("SINCE JAN 1", "NOVEMBER 15 2026"), not a value
+DATE = re.compile(r"\b(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)[A-Z]*\.?\s+\d{1,2}(?:,?\s+\d{4})?(?![\d.])")
 def line_numbers(line):
-    return [float(m.group(1)) for m in NUM_TOKEN.finditer(line or "")]
+    return [float(m.group(1)) for m in NUM_TOKEN.finditer(DATE.sub(" ", line or ""))]
 
 def value_check(evidence, value):
     """Check an extracted value against a fixed-layout report. Returns a dict with "status":

@@ -91,6 +91,12 @@ def test_value_check_flags_record_and_normal():
     assert value_check(REPORT, 999)["status"] == "not_found"
     assert value_check(REPORT, None)["status"] == "no_value"
 
+def test_value_check_skips_day_numbers_in_labels():
+    # ALLaM 2 7B, KXLOWTNYC-26NOV14: it returned last year's rainfall since Jan 1; "1" is part of the label
+    c = value_check("  SINCE JAN 1     41.72                     43.18  -1.46    34.72", 34.72)
+    assert c["status"] == "flagged" and c["suggested"] == 41.72
+    assert value_check("NOVEMBER 15 2026......SUNRISE   645 AM", 2026)["status"] == "not_found"
+
 def test_value_check_record_mark_and_missing():
     assert value_check("  MAXIMUM         87R  207 PM   87    1975  70     17       64", 87)["status"] == "ok"
     assert value_check("  MAXIMUM         MM   48       70    1938  71     MM       60", 48)["status"] == "ok"

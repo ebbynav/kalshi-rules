@@ -224,7 +224,7 @@ A real resolver settles all contracts of an event, and the S\&P 500 hourly event
     \midrule
     ALLaM, C1 vs.\ C4 (success) & Contract ``maximum temperature $<$78\textdegree{} on Oct 14'' (YES label ``77\textdegree{} or below''), report value 77. C1: ``\ldots was 77\textdegree F. Since the temperature was above 77\textdegree F, the YES condition is not met'' (NO, wrong). C4: spec \texttt{\{"comparator": "<", "threshold": 78\}}, value 77, code says YES (right). & The model read the value and then compared it wrongly. Code does the comparison; the trace shows why YES. \\
     gpt-oss, E4 value & Report line ``MAXIMUM 75 5:11 PM 87 2015'': the extractor returned 87 (the record) instead of 75 on 4 of 50 weather events, so 2 contracts per event were wrong. E1 got these events right. & The prompt sentence made this rare. A check in code (the observed value is the row's first number) fixes all 4 (Section~\ref{sec:fixes}). \\
-    ALLaM, E4 spec & For the contract ``Above 4.10'' it wrote ``C01: Average regular gas prices <= \$4.09''; on other events it shifted thresholds by one rung or repeated one line for every contract. & Too many spec lines in one answer. One spec per call, one value per event fixes it (Section~\ref{sec:fixes}). \\
+    ALLaM, E4 spec & For the contract ``Above 4.10'' it wrote ``C01: Average regular gas prices <= \$4.09''; on other events it shifted thresholds by one rung or repeated one line for every contract. & Too many spec lines in one answer. One spec per call, one value per event fixes it on the 55 events we can re-score (Section~\ref{sec:fixes}). \\
     Qwen, E1 & In 20 of 20 events with an error the verdict set is still coherent, but the YES/NO boundary sits one rung off; 68.8\% of wrong contracts are within one ladder step of the value (22.1\% of all contracts). & Many near-threshold comparisons in one answer. E4 removes them. \\
     gpt-oss, C2 & Abstains on 9 of 138 items: 5 because the rules say ``according to The Weather Company'' and the evidence is an NWS report, 4 because it reads the report's issue date as the observation date. & The NWS value is the settled value. C4 asks only for the value, so it abstains once. \\
     gpt-oss, E4 (our bug) & ``C02: between 81\textdegree{} and 82\textdegree{}'' was dropped by our spec-line pattern; the retry returned the same correct line. & We accept unit marks, added the case to the self-test and re-scored from the cache: 97.3\% to 100.0\% on 38 events. \\
@@ -269,8 +269,8 @@ A real resolver settles all contracts of an event, and the S\&P 500 hourly event
     \toprule
     Fix & Model, set, compared with & Before & After & Difference or count \\
     \midrule
-    Value check in code & gpt-oss 20B, E4, 75 events & 99.2 (71) & 100.0 (75) & 4 of 4 flagged values fixed \\
-     & ALLaM 2 7B, C4, 138 items & 94.2 & 95.7 & 6 of 11 flagged values fixed \\
+    Value check in code & gpt-oss 20B, E4, 75 events & 99.2 (71) & 100.0 (75) & 4 of 4 replacements right \\
+     & ALLaM 2 7B, C4, 138 items & 94.2 & 96.4 & 6 of 11 replacements right \\
     One spec per call, & ALLaM 2 7B, 50 weather events, E4 & 69.3 (11) & 95.3 (43) & \ci{+26.0}{+19.7}{+32.0} \\
     one value per event & \quad same events, E1 & 66.3 (6) & 95.3 (43) & \ci{+29.0}{+23.0}{+35.7} \\
     Router on dev, C1/C2/C4 & ALLaM 2 7B, 138 items, C4 & 94.2 & 92.0 & \ci{-2.2}{-5.3}{0.0} \\
@@ -278,11 +278,11 @@ A real resolver settles all contracts of an event, and the S\&P 500 hourly event
   \end{tabular}
 \end{table}
 
-\paragraph{Value check.} On each NWS report row the observed value comes first, then the time, record, normal, departure and last year's value. A check in code flags a value that sits on a row but not first and uses that row's first number (Table~\ref{tab:fixes}). Of 734 extracted weather values it flags 18, all wrong, and fixes all 4 gpt-oss record highs; ALLaM's other wrong values come from other rows (for example precipitation) and pass. A parser for this one layout reads every value (ALLaM C4: 100.0\%) but needs new code for each source.
+\paragraph{Value check.} On each NWS report row the observed value comes first, then the time, record, normal, departure and last year's value. A check in code flags a value that sits on a row but not first and uses that row's first number (Table~\ref{tab:fixes}). Of 733 extracted weather values it flags 18, all wrong; the new value is right for 11, including all 4 gpt-oss record highs. One of ALLaM's 3 C4 gains is luck: the new value (rain since Jan 1) is still wrong but outside the contract's range. The check cannot see 18 of ALLaM's 32 wrong values: 11 are not in the report and 7 are the first number of another row. A parser for this one layout reads every value (ALLaM C4: 100.0\%) but fits one source only.
 
 \paragraph{One spec per call, one value per event.} For ALLaM, each contract's single-contract C4 spec (the same prompt a live run sends, so the same cached reply) applied to E4's one value per event gets 95.3\% of contracts on the 50 weather events, all coherent, and every contract of the 5 economics events whose contracts all have a saved spec (E4: 25.9\%). Its whole-event failure (Section~\ref{sec:events}) came from writing many specs in one answer, not from the idea.
 
-\paragraph{Router.} A router learned on 162 dev items (a method per cell of domain, rule type and nearness) matches always-C4 when it chooses between C1 and C4 and loses 2.2 points with C2 added: 13 small cells overfit. For Gemma it picks C1 (619 instead of 956 tokens per item). A rule per model does as well.
+\paragraph{Router.} A router learned on 162 dev items (a method per cell of domain, rule type and nearness) ties always-C4 when choosing C1 or C4 and loses 2.2 points with C2 added: 13 small cells are too few. For Gemma it picks C1 (619 vs.\ 956 tokens per item). A rule per model does as well.
 
 \section{Key findings, lessons learned, limitations and future work}
 
@@ -290,14 +290,14 @@ A real resolver settles all contracts of an event, and the S\&P 500 hourly event
 \begin{itemize}
   \item \emph{Interfaces decide the result.} Strict C4 for the small model went from the worst method to the best one with no change to the idea, only to input/output handling. A method comparison that ignores format failures measures the plumbing.
   \item \emph{Execution helps when comparisons are the weak step:} a small model on single contracts (\pp{+18.1} points), and a strong model without reasoning that must make many comparisons in one answer (Qwen, all 75 events right with E4).
-  \item \emph{Structure moves the hard step; it does not remove it.} The spec step stays with the model. One spec per call is easy for the 7B model; 7 to 30 in one answer are not (one spec per call fixes this: Section~\ref{sec:fixes}). In E4, one wrong value hits every contract of the event.
+  \item \emph{Structure moves the hard step; it does not remove it.} The spec step stays with the model. One spec per call is easy for the 7B model; 7 to 30 in one answer are not (one spec per call avoids this: Section~\ref{sec:fixes}). In E4, one wrong value hits every contract of the event.
   \item \emph{Code and hidden thinking are two ways to get comparisons right;} only code leaves an auditable record.
   \item \emph{Assumptions that were wrong.} We expected distractors to drive errors; for the small model, comparisons did. We expected long ladders to cause the batch errors; for Qwen, 6-contract events had them too. We expected E4 to help every model on whole events; it hurt the small one. We expected a router learned on dev to beat the best single method; with 162 dev items it does not.
 \end{itemize}
 
 \paragraph{Limitations.} The three Groq models run a 138-item subset (20 events) on single contracts because of free-tier limits, so their intervals are wide. Finance and economics evidence is one line; we do not test retrieval or finding a value in a long release. Each item is run once at temperature 0. We test 4 models from two providers, and served models may change. Labels come from Kalshi's structured fields, which agree with Kalshi's outcome on all but one market.
 
-\paragraph{Future work.} One spec per call run live on all 71 events, including the 16 we could not score from the saved outputs. A larger dev set for routing. A spec check against the YES label. Constrained decoding~\citep{willard2023outlines} to remove the remaining format failures at the source. Real source documents for finance and economics with retrieval, and rules with text outcomes or several conditions.
+\paragraph{Future work.} One spec per call run live on all 71 events, including the 16 we could not re-score. A larger dev set for routing. A spec check against the YES label. Constrained decoding~\citep{willard2023outlines} to remove the remaining format failures at the source. Real source documents for finance and economics with retrieval, and rules with text outcomes or several conditions.
 
 \paragraph{Reproducibility and contributions.} The repository has the data, every per-item and per-event output, the model-call cache, pinned package versions, the run scripts, unit tests and the demo app (\path{src/app.py}); a CI job rebuilds every number without an API key. Every number in this report is read from \path{results/final/numbers.json}. Abhinav Sivakumar: robust I/O layer and its dev validation. Devansh Vikram: test runs, run scripts and free-tier cost accounting. Pranjal Mishra: whole-event resolution, analysis, figures and the demo. All: failure analysis, report and demo video.
 

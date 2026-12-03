@@ -50,7 +50,8 @@ def c4_value_check(model, df):
     used = report_test_items(df, model)
     d = df[(df.method == "C4_spec_code_r") & df.item_id.isin(used)]
     out = {"items": len(d), "weather_items": 0, "wrong_value": 0, "flagged": 0, "flagged_wrong_value": 0, "fixed": 0,
-           "false_alarms": 0, "not_found": 0, "no_value": 0, "replay_mismatch": 0,
+           "false_alarms": 0, "not_found": 0, "no_value": 0, "replay_mismatch": 0, "wrong_value_first_on_a_row": 0,
+           "gains_right_value": 0, "gains_still_wrong_value": 0, "losses": 0,
            "correct_before": int(d.correct.sum()), "correct_after": 0, "correct_layout_parser": 0, "examples": []}
     for r in d.itertuples():
         it = {**ITEMS.loc[r.item_id].to_dict(), "item_id": r.item_id}
@@ -76,7 +77,13 @@ def c4_value_check(model, df):
             if len(out["examples"]) < 4:
                 out["examples"].append({"item": r.item_id, "value": pv, "line": c["line"], "suggested": c["suggested"],
                                         "true": gold_v})
-        out["correct_after"] += int(apply(r.spec, new) == r.gold)
+        ok = apply(r.spec, new) == r.gold
+        out["correct_after"] += int(ok)
+        # a gain whose new value is still wrong is luck: the wrong value falls on the right side of the threshold
+        out["gains_right_value"] += int(ok and not r.correct and same(new, gold_v))
+        out["gains_still_wrong_value"] += int(ok and not r.correct and not same(new, gold_v))
+        out["losses"] += int(r.correct and not ok)
+        out["wrong_value_first_on_a_row"] += int(not right and c["status"] == "ok")  # the check cannot see these
         obs = (cli_numbers(it).get(it["measure"]) or {}).get("observed")
         out["correct_layout_parser"] += int(apply(r.spec, obs) == r.gold)
     n = max(out["items"], 1)
@@ -97,7 +104,9 @@ def e4_value_check(model, evs):
         return None
     out = {"events": len(e4), "contracts": sum(r["n"] for r in e4.values()), "weather_events": 0, "weather_contracts": 0,
            "wrong_value_events": 0, "flagged": 0, "flagged_wrong_value": 0, "fixed": 0, "false_alarms": 0,
-           "not_found": 0, "replay_mismatch": 0, "weather_correct_before": 0, "weather_correct_after": 0,
+           "not_found": 0, "no_value": 0, "replay_mismatch": 0, "wrong_value_first_on_a_row": 0,
+           "gains_right_value": 0, "gains_still_wrong_value": 0, "losses": 0,
+           "weather_correct_before": 0, "weather_correct_after": 0,
            "weather_all_right_before": 0, "weather_all_right_after": 0, "all_right_before": 0, "all_right_after": 0,
            "correct_before": 0, "correct_after": 0, "examples": []}
     after = []
@@ -122,6 +131,12 @@ def e4_value_check(model, evs):
         out["weather_contracts"] += r["n"]
         out["wrong_value_events"] += int(not right)
         out["not_found"] += int(c["status"] == "not_found")
+        out["no_value"] += int(c["status"] == "no_value")
+        out["wrong_value_first_on_a_row"] += int(not right and c["status"] == "ok")
+        for p0, p1, g in zip(r["pred"], pred, r["gold"]):
+            out["gains_right_value"] += int(p1 == g != p0 and same(new, gold_v))
+            out["gains_still_wrong_value"] += int(p1 == g != p0 and not same(new, gold_v))
+            out["losses"] += int(p0 == g != p1)
         if c["status"] == "flagged":
             out["flagged"] += 1
             out["flagged_wrong_value"] += int(not right)
