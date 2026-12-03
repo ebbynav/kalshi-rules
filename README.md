@@ -72,7 +72,8 @@ the departure field of the 6 items of one Denver day, and no reported number.
 
 **Fixes tested on the saved outputs (Dec 3, no API calls).** `src/cache_fixes.py` re-scores the saved test outputs
 with three items of the report's future work and writes `results/final/fixes.json` (merged into `numbers.json` under
-`<model>/fixes`, with a `stale` flag if the test items or events change; no earlier number changes). Report: Section 10 and Table 7.
+`<model>/fixes`, with a `stale` flag if the test items or events change; no earlier number changes). Report: Section 10 and Table 7. These results are exploratory: the fixes were
+chosen after seeing the test errors, so new events must confirm them.
 - Value check in code (`methods.value_check`): the contract names its NWS report row (MAXIMUM for a high, MINIMUM for a
   low), and on that row the observed value comes first. A value later on that row (time, record, normal, departure,
   last year) is replaced by the row's first number; a value from another row, or not in the report, is flagged for a
@@ -82,10 +83,12 @@ with three items of the report's future work and writes `results/final/fixes.jso
   report); a parser that always uses it reads every value but needs new code for each source.
 - One spec per call, one value per event (ALLaM 2 7B): each contract's saved C4 spec applied to E4's value. Weather
   events 69.3% -> 95.3% (+26.0 points [+19.7, +32.0]); 43 of 50 events fully right instead of 11.
-- Router learned on dev (one method per cell of domain, rule type and nearness): C1 or C4 ties always-C4; adding C2
-  loses 2.2 points. 162 dev items are too few.
+- Router learned on 162 dev items (one method per cell of domain and rule type, 7 cells; both are known before
+  extraction): choosing C1 or C4 ties always-C4. With C2 added, ALLaM 2 7B gets 93.5% vs 94.2% for always-C4 on the
+  same 138 test contracts (-0.7 points [-2.4, 0.0]), so this router does not improve accuracy. An earlier version also
+  used `near`, which is measured from the gold value; a router cannot know it before extraction.
 
-**Tests and CI.** `pip install pytest==9.2.0 && python3 -m pytest -q` (15 tests, scripted model replies, about 1 s). `.github/workflows/ci.yml` runs
+**Tests and CI.** `pip install pytest==9.2.0 && python3 -m pytest -q` (16 tests, scripted model replies, about 1 s). `.github/workflows/ci.yml` runs
 the tests and `selftest.py`, rebuilds every number from the committed outputs with no API key, and fails if
 `results/final/` differs from the committed files.
 
@@ -120,7 +123,8 @@ number in the report would flip the answer (`distractor_flip`), departure from n
 (the no-evidence answer B1 is wrong).
 
 The router in `analysis.py` picks a method per cell on dev and is scored on test. Both splits are cut to items that
-have every candidate method, and ties go to the lower mean tokens per item.
+have every candidate method, and ties go to the lower mean tokens per item. Cells use only what is known before
+extraction (domain and rule type); `near` uses the gold value, so it is kept for subgroup analysis only.
 
 ## Run
 Tested with Python 3.13.12; `requirements.txt` pins the exact package versions. Data files are Parquet.

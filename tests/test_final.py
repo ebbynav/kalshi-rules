@@ -126,6 +126,12 @@ def test_value_check_on_saved_gpt_oss_events():
     assert (out["flagged"], out["replace"], out["replaced_right"], out["false_alarms"]) == (4, 4, 4, 0)
     assert out["weather_correct_after"] == out["weather_contracts"] == 300
 
+def test_router_keys_are_known_before_extraction():
+    # `near` (within one ladder step of the threshold) is measured from the gold value, so a router cannot use it
+    import inspect, analysis, cache_fixes
+    assert cache_fixes.KEYS == ["domain", "strike_type"]
+    assert "near" not in inspect.signature(analysis.router).parameters["keys"].default
+
 # client ---------------------------------------------------------------------------------------------------------------
 
 def api_error(cls, status, text):

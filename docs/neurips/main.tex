@@ -276,7 +276,7 @@ Exploratory: we chose these fixes after seeing the test errors, so new events mu
      & ALLaM 2 7B, C4, 138 items & 94.2 & 95.7 & 24 flagged, 6 replaced \\
     One spec per call, & ALLaM 2 7B, 50 weather events, E4 & 69.3 (11) & 95.3 (43) & \ci{+26.0}{+19.7}{+32.0} \\
     one value per event & \quad same events, E1 & 66.3 (6) & 95.3 (43) & \ci{+29.0}{+23.0}{+35.7} \\
-    Router on dev, C1/C2/C4 & ALLaM 2 7B, 138 items, C4 & 94.2 & 92.0 & \ci{-2.2}{-5.3}{0.0} \\
+    Router on dev, C1/C2/C4 & ALLaM 2 7B, 138 items, C4 & 94.2 & 93.5 & \ci{-0.7}{-2.4}{0.0} \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -285,7 +285,7 @@ Exploratory: we chose these fixes after seeing the test errors, so new events mu
 
 \paragraph{One spec per call, one value per event.} For ALLaM, each contract's single-contract C4 spec (the same prompt a live run sends, so the same cached reply) applied to E4's one value per event gets 95.3\% of contracts on the 50 weather events, all coherent, and every contract of the 5 economics events whose contracts all have a saved spec (E4: 25.9\%). Its whole-event failure (Section~\ref{sec:events}) came from writing many specs in one answer, not from the idea.
 
-\paragraph{Router.} A router learned on 162 dev items (a method per cell of domain, rule type and nearness) ties always-C4 when choosing C1 or C4 and loses 2.2 points with C2 added: 13 small cells are too few. For Gemma it picks C1 (619 vs.\ 956 tokens per item). A rule per model does as well.
+\paragraph{Router.} A router learned on 162 dev items picks a method per cell of domain and rule type (7 cells), both known before extraction (nearness is not: it uses the gold value). It ties always-C4 between C1 and C4; with C2 it gets 93.5\% vs.\ 94.2\%, so this router does not improve accuracy. For Gemma it picks C1 (619 vs.\ 956 tokens).
 
 \section{Key findings, lessons learned, limitations and future work}
 
@@ -295,12 +295,12 @@ Exploratory: we chose these fixes after seeing the test errors, so new events mu
   \item \emph{Execution helps when comparisons are the weak step:} a small model on single contracts (\pp{+18.1} points), and a strong model without reasoning that must make many comparisons in one answer (Qwen, all 75 events right with E4).
   \item \emph{Structure moves the hard step; it does not remove it.} The spec step stays with the model. One spec per call is easy for the 7B model; 7 to 30 in one answer are not (one spec per call avoids this: Section~\ref{sec:fixes}). In E4, one wrong value hits every contract of the event.
   \item \emph{Code and hidden thinking both get comparisons right;} only code leaves an auditable record.
-  \item \emph{Assumptions that were wrong.} We expected distractors to drive errors; for the small model, comparisons did. We expected long ladders to cause the batch errors; for Qwen, 6-contract events had them too. We expected E4 to help every model on whole events; it hurt the small one. We expected a router learned on dev to beat the best single method; with 162 dev items it does not.
+  \item \emph{Assumptions that were wrong.} We expected distractors to drive errors; for the small model, comparisons did. We expected long ladders to cause the batch errors; for Qwen, 6-contract events had them too. We expected E4 to help every model on whole events; it hurt the small one. We expected a router learned on dev to beat the best single method; ours does not.
 \end{itemize}
 
 \paragraph{Limitations.} The three Groq models run a 138-item subset (20 events) on single contracts because of free-tier limits, so their intervals are wide. Finance and economics evidence is one line; we do not test retrieval or finding a value in a long release. Each item is run once at temperature 0. We test 4 models from two providers, and served models may change. Labels come from Kalshi's structured fields, which agree with Kalshi's outcome on all but one market.
 
-\paragraph{Future work.} One spec per call run live on all 71 events, including the 16 we could not re-score. A larger dev set for routing. A spec check against the YES label. Constrained decoding~\citep{willard2023outlines} to remove the remaining format failures at the source. Real source documents for finance and economics with retrieval, and rules with text outcomes or several conditions.
+\paragraph{Future work.} One spec per call run live on all 71 events, including the 16 we could not re-score. Better routing features. A spec check against the YES label. Constrained decoding~\citep{willard2023outlines} to remove the remaining format failures at the source. Real source documents for finance and economics with retrieval, and rules with text outcomes or several conditions.
 
 \paragraph{Reproducibility and contributions.} The repository has the data, every per-item and per-event output, the model-call cache, pinned package versions, the run scripts, unit tests and the demo app (\path{src/app.py}); a CI job rebuilds every number without an API key. Every number in this report is read from \path{results/final/numbers.json}. Abhinav Sivakumar: robust I/O layer and its dev validation. Devansh Vikram: test runs, run scripts and free-tier cost accounting. Pranjal Mishra: whole-event resolution, analysis, figures and the demo. All: failure analysis, report and demo video.
 

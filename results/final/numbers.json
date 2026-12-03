@@ -1544,7 +1544,7 @@
    "router": {
     "C1_vs_C4": {
      "dev_items": 162,
-     "dev_cells": 13,
+     "dev_cells": 7,
      "default": "C4_spec_code_r",
      "test_items": 138,
      "test_events": 20,
@@ -1562,10 +1562,10 @@
       "acc": 0.942,
       "lo": 0.8833,
       "hi": 0.9861,
-      "tok": 1419.5725,
+      "tok": 1423.0652,
       "routed_to": {
-       "C4_spec_code_r": 124,
-       "C1_direct_r": 14
+       "C4_spec_code_r": 126,
+       "C1_direct_r": 12
       }
      },
      "oracle_best_per_item": 0.971,
@@ -1577,24 +1577,18 @@
       "n": 138
      },
      "picks": {
-      "econ|greater|False": "C4_spec_code_r",
-      "econ|greater|True": "C4_spec_code_r",
-      "fin|between|False": "C1_direct_r",
-      "fin|between|True": "C1_direct_r",
-      "fin|greater|False": "C4_spec_code_r",
-      "fin|greater|True": "C4_spec_code_r",
-      "fin|greater_or_equal|False": "C1_direct_r",
-      "weather|between|False": "C4_spec_code_r",
-      "weather|between|True": "C4_spec_code_r",
-      "weather|greater|False": "C4_spec_code_r",
-      "weather|greater|True": "C1_direct_r",
-      "weather|less|False": "C4_spec_code_r",
-      "weather|less|True": "C4_spec_code_r"
+      "econ|greater": "C4_spec_code_r",
+      "fin|between": "C1_direct_r",
+      "fin|greater": "C4_spec_code_r",
+      "fin|greater_or_equal": "C1_direct_r",
+      "weather|between": "C4_spec_code_r",
+      "weather|greater": "C4_spec_code_r",
+      "weather|less": "C4_spec_code_r"
      }
     },
     "C1_C2_C4": {
      "dev_items": 162,
-     "dev_cells": 13,
+     "dev_cells": 7,
      "default": "C4_spec_code_r",
      "test_items": 138,
      "test_events": 20,
@@ -1613,38 +1607,32 @@
       }
      },
      "router": {
-      "acc": 0.9203,
-      "lo": 0.8623,
-      "hi": 0.9722,
-      "tok": 1334.5362,
+      "acc": 0.9348,
+      "lo": 0.875,
+      "hi": 0.9841,
+      "tok": 1386.4203,
       "routed_to": {
-       "C4_spec_code_r": 71,
-       "C2_cot_r": 53,
-       "C1_direct_r": 14
+       "C4_spec_code_r": 101,
+       "C2_cot_r": 25,
+       "C1_direct_r": 12
       }
      },
      "oracle_best_per_item": 0.9783,
      "best_single_on_test": "C4_spec_code_r",
      "router_minus_default": {
-      "diff": -0.0217,
-      "lo": -0.0533,
+      "diff": -0.0072,
+      "lo": -0.0238,
       "hi": 0.0,
       "n": 138
      },
      "picks": {
-      "econ|greater|False": "C2_cot_r",
-      "econ|greater|True": "C4_spec_code_r",
-      "fin|between|False": "C1_direct_r",
-      "fin|between|True": "C1_direct_r",
-      "fin|greater|False": "C2_cot_r",
-      "fin|greater|True": "C2_cot_r",
-      "fin|greater_or_equal|False": "C1_direct_r",
-      "weather|between|False": "C4_spec_code_r",
-      "weather|between|True": "C4_spec_code_r",
-      "weather|greater|False": "C2_cot_r",
-      "weather|greater|True": "C1_direct_r",
-      "weather|less|False": "C4_spec_code_r",
-      "weather|less|True": "C4_spec_code_r"
+      "econ|greater": "C4_spec_code_r",
+      "fin|between": "C1_direct_r",
+      "fin|greater": "C2_cot_r",
+      "fin|greater_or_equal": "C1_direct_r",
+      "weather|between": "C4_spec_code_r",
+      "weather|greater": "C2_cot_r",
+      "weather|less": "C4_spec_code_r"
      }
     }
    },
@@ -3638,7 +3626,7 @@
    "router": {
     "C1_vs_C4": {
      "dev_items": 84,
-     "dev_cells": 6,
+     "dev_cells": 3,
      "default": "C4_spec_code_r",
      "test_items": 138,
      "test_events": 20,
@@ -3656,10 +3644,9 @@
       "acc": 0.9928,
       "lo": 0.9762,
       "hi": 1.0,
-      "tok": 1132.1304,
+      "tok": 1141.0652,
       "routed_to": {
-       "C4_spec_code_r": 135,
-       "C1_direct_r": 3
+       "C4_spec_code_r": 138
       }
      },
      "oracle_best_per_item": 1.0,
@@ -3671,12 +3658,9 @@
       "n": 138
      },
      "picks": {
-      "weather|between|False": "C4_spec_code_r",
-      "weather|between|True": "C4_spec_code_r",
-      "weather|greater|False": "C4_spec_code_r",
-      "weather|greater|True": "C1_direct_r",
-      "weather|less|False": "C4_spec_code_r",
-      "weather|less|True": "C4_spec_code_r"
+      "weather|between": "C4_spec_code_r",
+      "weather|greater": "C4_spec_code_r",
+      "weather|less": "C4_spec_code_r"
      }
     }
    },
@@ -4396,7 +4380,7 @@
    "router": {
     "C1_vs_C4": {
      "dev_items": 162,
-     "dev_cells": 13,
+     "dev_cells": 7,
      "default": "C1_direct_r",
      "test_items": 504,
      "test_events": 75,
@@ -4428,19 +4412,13 @@
       "n": 504
      },
      "picks": {
-      "econ|greater|False": "C1_direct_r",
-      "econ|greater|True": "C1_direct_r",
-      "fin|between|False": "C1_direct_r",
-      "fin|between|True": "C1_direct_r",
-      "fin|greater|False": "C1_direct_r",
-      "fin|greater|True": "C1_direct_r",
-      "fin|greater_or_equal|False": "C1_direct_r",
-      "weather|between|False": "C1_direct_r",
-      "weather|between|True": "C1_direct_r",
-      "weather|greater|False": "C1_direct_r",
-      "weather|greater|True": "C1_direct_r",
-      "weather|less|False": "C1_direct_r",
-      "weather|less|True": "C1_direct_r"
+      "econ|greater": "C1_direct_r",
+      "fin|between": "C1_direct_r",
+      "fin|greater": "C1_direct_r",
+      "fin|greater_or_equal": "C1_direct_r",
+      "weather|between": "C1_direct_r",
+      "weather|greater": "C1_direct_r",
+      "weather|less": "C1_direct_r"
      }
     }
    },

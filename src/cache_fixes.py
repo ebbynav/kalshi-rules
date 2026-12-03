@@ -9,8 +9,9 @@
 2. hybrid (ALLaM 2 7B): one spec per call and one value per event. Each contract's spec is its single-contract C4 spec
    (the same prompt as a live hybrid run would send, so the same cached reply); the value is the event's one E4
    extraction. Scored on the test events whose contracts all have a single-contract spec.
-3. router: a method per cell (domain, rule type, within one ladder step of the threshold) picked on dev, scored on the
-   test items of the report. Ties go to the method with fewer tokens per item on dev (analysis.router).
+3. router: a method per cell (domain, rule type) picked on dev, scored on the test items of the report. Ties go to the
+   method with fewer tokens per item on dev (analysis.router). The keys are known before extraction; `near` is not
+   (it is measured from the gold value), so it stays out of routing and is used only for subgroup analysis.
 Writes results/final/fixes.json; final_report.py copies each model's block into numbers.json.
 Run: python3 cache_fixes.py
 """
@@ -25,7 +26,7 @@ from methods import evaluate_spec, spec_problem, checked_value, FLAGGED
 import run_events
 from final_report import MODELS, ITEM, ITEMS, SUBSET, item_frame, boot_ci, event_pair, clean
 
-KEYS = ["domain", "strike_type", "near"]
+KEYS = ["domain", "strike_type"]  # known before extraction; never `near`, which uses the gold value
 
 def same(a, b):
     return a is not None and b is not None and abs(float(a) - float(b)) < 1e-9
@@ -231,9 +232,8 @@ def tok(g):
     return (g.in_tok + g.out_tok).mean()
 
 def router(model, df):
-    d = df.join(ITEMS[["near"]], on="item_id")
     used = report_test_items(df, model)
-    dev, test = d[d.split == "dev"], d[(d.split == "test") & d.item_id.isin(used)]
+    dev, test = df[df.split == "dev"], df[(df.split == "test") & df.item_id.isin(used)]
     out = {}
     for name, cands in (("C1_vs_C4", ("C1_direct_r", "C4_spec_code_r")), ("C1_C2_C4", tuple(ITEM))):
         if any(not (dev.method == m).any() for m in cands):

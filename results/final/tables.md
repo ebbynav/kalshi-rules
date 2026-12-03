@@ -2094,7 +2094,7 @@
  "router": {
   "C1_vs_C4": {
    "dev_items": 84,
-   "dev_cells": 6,
+   "dev_cells": 3,
    "default": "C4_spec_code_r",
    "test_items": 138,
    "test_events": 20,
@@ -2112,10 +2112,9 @@
     "acc": 0.9928,
     "lo": 0.9762,
     "hi": 1.0,
-    "tok": 1132.1304,
+    "tok": 1141.0652,
     "routed_to": {
-     "C4_spec_code_r": 135,
-     "C1_direct_r": 3
+     "C4_spec_code_r": 138
     }
    },
    "oracle_best_per_item": 1.0,
@@ -2127,12 +2126,9 @@
     "n": 138
    },
    "picks": {
-    "weather|between|False": "C4_spec_code_r",
-    "weather|between|True": "C4_spec_code_r",
-    "weather|greater|False": "C4_spec_code_r",
-    "weather|greater|True": "C1_direct_r",
-    "weather|less|False": "C4_spec_code_r",
-    "weather|less|True": "C4_spec_code_r"
+    "weather|between": "C4_spec_code_r",
+    "weather|greater": "C4_spec_code_r",
+    "weather|less": "C4_spec_code_r"
    }
   }
  },
@@ -2696,7 +2692,7 @@
  "router": {
   "C1_vs_C4": {
    "dev_items": 162,
-   "dev_cells": 13,
+   "dev_cells": 7,
    "default": "C1_direct_r",
    "test_items": 504,
    "test_events": 75,
@@ -2728,19 +2724,13 @@
     "n": 504
    },
    "picks": {
-    "econ|greater|False": "C1_direct_r",
-    "econ|greater|True": "C1_direct_r",
-    "fin|between|False": "C1_direct_r",
-    "fin|between|True": "C1_direct_r",
-    "fin|greater|False": "C1_direct_r",
-    "fin|greater|True": "C1_direct_r",
-    "fin|greater_or_equal|False": "C1_direct_r",
-    "weather|between|False": "C1_direct_r",
-    "weather|between|True": "C1_direct_r",
-    "weather|greater|False": "C1_direct_r",
-    "weather|greater|True": "C1_direct_r",
-    "weather|less|False": "C1_direct_r",
-    "weather|less|True": "C1_direct_r"
+    "econ|greater": "C1_direct_r",
+    "fin|between": "C1_direct_r",
+    "fin|greater": "C1_direct_r",
+    "fin|greater_or_equal": "C1_direct_r",
+    "weather|between": "C1_direct_r",
+    "weather|greater": "C1_direct_r",
+    "weather|less": "C1_direct_r"
    }
   }
  },
