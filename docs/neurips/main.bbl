@@ -47,7 +47,7 @@ Liangming Pan, Alon Albalak, Xinyi Wang, and William~Yang Wang.
 
 \bibitem[Tam et~al.(2024)Tam, Wu, Tsai, et~al.]{tam2024speak}
 Zhi~Rui Tam, Cheng-Kuang Wu, Yi-Lin Tsai, et~al.
-\newblock Let me speak freely? a study on the impact of format restrictions on performance of large language models.
+\newblock Let me speak freely? {A} study on the impact of format restrictions on performance of large language models.
 \newblock \emph{arXiv preprint arXiv:2408.02442}, 2024.
 
 \bibitem[Wang et~al.(2023)Wang, Wei, Schuurmans, et~al.]{wang2023sc}
@@ -67,7 +67,7 @@ Brandon~T. Willard and R{\'e}mi Louf.
 
 \bibitem[Wu et~al.(2024)Wu, Qiu, Ross, et~al.]{wu2024reasoning}
 Zhaofeng Wu, Linlu Qiu, Alexis Ross, et~al.
-\newblock Reasoning or reciting? exploring the capabilities and limitations of language models through counterfactual tasks.
+\newblock Reasoning or reciting? {E}xploring the capabilities and limitations of language models through counterfactual tasks.
 \newblock In \emph{Proceedings of NAACL 2024}, 2024.
 
 \end{thebibliography}
