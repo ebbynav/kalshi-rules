@@ -262,8 +262,10 @@ A real resolver settles all contracts of an event, and the S\&P 500 hourly event
 \section{Three fixes tested on the saved outputs}
 \label{sec:fixes}
 
+Exploratory: we chose these fixes after seeing the test errors, so new events must confirm them.
+
 \begin{table}[t]
-  \caption{Three items of our future work, tested on the saved test outputs (every spec, value and verdict is saved, so no new model calls). Contract accuracy (\%); events fully right in parentheses. Differences in points, 95\% paired intervals over events.}
+  \caption{Future-work fixes re-scored on the saved test outputs (no new model calls). Contract accuracy (\%), events fully right in parentheses; differences in points with 95\% paired intervals over events.}
   \label{tab:fixes}
   \centering\footnotesize\setlength{\tabcolsep}{3.5pt}
   \begin{tabular}{@{}llrrl@{}}
@@ -292,7 +294,7 @@ A real resolver settles all contracts of an event, and the S\&P 500 hourly event
   \item \emph{Interfaces decide the result.} Strict C4 for the small model went from the worst method to the best one with no change to the idea, only to input/output handling. A method comparison that ignores format failures measures the plumbing.
   \item \emph{Execution helps when comparisons are the weak step:} a small model on single contracts (\pp{+18.1} points), and a strong model without reasoning that must make many comparisons in one answer (Qwen, all 75 events right with E4).
   \item \emph{Structure moves the hard step; it does not remove it.} The spec step stays with the model. One spec per call is easy for the 7B model; 7 to 30 in one answer are not (one spec per call avoids this: Section~\ref{sec:fixes}). In E4, one wrong value hits every contract of the event.
-  \item \emph{Code and hidden thinking are two ways to get comparisons right;} only code leaves an auditable record.
+  \item \emph{Code and hidden thinking both get comparisons right;} only code leaves an auditable record.
   \item \emph{Assumptions that were wrong.} We expected distractors to drive errors; for the small model, comparisons did. We expected long ladders to cause the batch errors; for Qwen, 6-contract events had them too. We expected E4 to help every model on whole events; it hurt the small one. We expected a router learned on dev to beat the best single method; with 162 dev items it does not.
 \end{itemize}
 

@@ -18,7 +18,7 @@ Nikos~I. Bosse, Peter M{\"u}hlbacher, Jack Wildman, et~al.
 \bibitem[Chen et~al.(2023)Chen, Ma, Wang, and Cohen]{chen2023pot}
 Wenhu Chen, Xueguang Ma, Xinyi Wang, and William~W. Cohen.
 \newblock Program of thoughts prompting: Disentangling computation from reasoning for numerical reasoning tasks.
-\newblock \emph{Transactions on Machine Learning Research}, 2023.
+\newblock \emph{TMLR}, 2023.
 
 \bibitem[Gao et~al.(2023)Gao, Madaan, Zhou, et~al.]{gao2023pal}
 Luyu Gao, Aman Madaan, Shuyan Zhou, et~al.
