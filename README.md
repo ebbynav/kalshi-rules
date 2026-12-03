@@ -102,7 +102,7 @@ the final report.
 ./run_final2.sh                       # Qwen 3.8 27B and gpt-oss 20B: test subset and events, in order of value per token
 ./run_final3.sh                       # Qwen 3.8 27B: E2 (chain of thought) on all test events
 MODEL=gemma-4-31b-it ./run_gemini.sh  # Gemma 4 31B: all test items, events, dev check (needs GEMINI_API_KEY in .env)
-python3 -m pytest -q                           # unit tests (no API calls)
+pip install pytest==9.2.0 && python3 -m pytest -q   # unit tests (no API calls)
 cd src && python3 selftest.py && python3 lenient_e4.py --models allam-2-7b,qwen/qwen3.8-27b,openai/gpt-oss-20b,gemma-4-31b-it \
   && python3 cache_fixes.py && python3 final_report.py && python3 final_fig.py
 cd ../docs && node make_final_pdf.js           # docs/Final_Report.pdf (DRAFT=1 marks numbers still pending)
