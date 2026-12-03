@@ -422,6 +422,11 @@ def main():
             if L and e4n is not None:
                 # stale if E4 or E1 finished more events after the check ran; rerun src/lenient_e4.py
                 r["lenient_e4"] = {**L, "stale": L["events"] != e4n}
+        fp = ROOT / "results" / "final" / "fixes.json"
+        if fp.exists():  # src/cache_fixes.py: value check, hybrid and router, tested on the saved outputs (no API calls)
+            F = json.loads(fp.read_text()).get(model)
+            if F:
+                r["fixes"] = {k: v for k, v in F.items() if k != "name"}
         r["thinking"] = thinking(model)
         res[name] = r
     out = ROOT / "results" / "final"
@@ -432,7 +437,7 @@ def main():
         if name.startswith("_"):
             lines.append(f"\n## data\n```\n{json.dumps(clean(r), indent=1)}\n```\n"); continue
         lines.append(f"\n## {name}\n")
-        for k in ("dev_validation", "test", "test_subset", "c4_stages", "c1_errors"):
+        for k in ("dev_validation", "test", "test_subset", "c4_stages", "c1_errors", "fixes"):
             if k in r:
                 lines.append(f"### {k}\n```\n{json.dumps(clean(r[k]), indent=1)[:6000]}\n```\n")
         if r.get("events"):

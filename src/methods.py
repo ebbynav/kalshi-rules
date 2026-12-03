@@ -129,6 +129,37 @@ def evaluate_spec(spec, value):
         return "ABSTAIN"
     return "YES" if ok else "NO"
 
+# Value check in code for a fixed-layout report (the NWS climate report). On each row the observed value comes first:
+# "MAXIMUM 75 5:11 PM 87 2015 70 5 68" is observed 75, then the time, record 87 (2015), normal 70, departure 5 and
+# last year 68. Times ("5:11", "1151 PM" is not first) and "MM" (missing) are not read as values; "87R" is 87.
+NUM_TOKEN = re.compile(r"(?<![\w.:/])(-?\d+(?:\.\d+)?)R?(?![\w.:/])")
+
+def line_numbers(line):
+    return [float(m.group(1)) for m in NUM_TOKEN.finditer(line or "")]
+
+def value_check(evidence, value):
+    """Check an extracted value against a fixed-layout report. Returns a dict with "status":
+    ok: the value is the first number on some line; flagged: it appears only after the first number of a line (a
+    record, normal, departure or last-year column), and "suggested" is that line's first number; not_found: the value
+    is not in the evidence; no_value: nothing was extracted. "line" is the line the decision used."""
+    if value is None:
+        return {"status": "no_value"}
+    hit = None
+    for line in (evidence or "").splitlines():
+        nums = line_numbers(line)
+        if not nums:
+            continue
+        if abs(nums[0] - value) < 1e-9:
+            return {"status": "ok", "line": line.strip()}
+        if hit is None and any(abs(x - value) < 1e-9 for x in nums[1:]):
+            hit = {"status": "flagged", "line": line.strip(), "suggested": nums[0]}
+    return hit or {"status": "not_found"}
+
+def checked_value(evidence, value):
+    """The value after the check: a flagged value is replaced by the first number of its line."""
+    c = value_check(evidence, value)
+    return (c["suggested"] if c["status"] == "flagged" else value), c
+
 CMP_WORDS = [("greater than or equal", ">="), ("at least", ">="), ("≥", ">="), ("=>", ">="), (">=", ">="),
              ("less than or equal", "<="), ("at most", "<="), ("≤", "<="), ("=<", "<="), ("<=", "<="),
              ("greater", ">"), ("above", ">"), ("more than", ">"), ("exceed", ">"), (">", ">"),
